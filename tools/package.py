@@ -40,6 +40,7 @@ A cycle-exact Commodore 64 for developers and their AI agents. No installation: 
   {run}vera64{exe} test SCRIPT.v64t       run a test script
 
 docs/vera64-guide.html is the guide (open it in a browser), docs/REFERENCE.md has every command.
+AGENTS.md is for an AI agent that is to use VERA64.
 examples/ has a small program to open in the window, as a PRG and as a tape.
 
 The C64's and the 1541's ROMs are built in. The 1581's ROM (for .d81 disks) and Commodore's own
@@ -61,6 +62,7 @@ text('roms/PUT-ROMS-HERE.txt', '''Optional. VERA64 runs without any files here.
   dos1581-318045-02.bin              the 1581's ROM, needed for .d81 disks
 ''')
 copy('COPYING', 'COPYING')
+copy('AGENTS.md', 'AGENTS.md')
 copy('docs/REFERENCE.md', 'docs/REFERENCE.md')
 copy('docs/vera64-guide.html', 'docs/vera64-guide.html')
 for f in ('hello.prg', 'hello.tap'):
