@@ -1,0 +1,75 @@
+# Build the release files on real machines of each kind and attach them to the release.
+# Runs when a tag like stage-35 or stage-34.1 is pushed; started by hand it only builds
+# (the files are then under the run's Artifacts).
+# (C) 2026 VERA Labs by Brian Scott. GPL-3.0-or-later.
+name: release
+on:
+  push:
+    tags: ['stage-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-22.04,     plat: linux-x86_64 }
+          - { os: ubuntu-22.04-arm, plat: linux-aarch64 }
+          - { os: windows-latest,   plat: win64 }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      CARGO_PROFILE_RELEASE_DEBUG: '0'
+      CARGO_PROFILE_RELEASE_STRIP: symbols
+      # the C runtime in the programs, so Windows needs no Visual C++ package
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@v4
+      - name: Linux libraries
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev pkg-config
+      - name: Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+      - name: Build
+        run: cargo build --release --locked -p vera64-dbg -p vera64-gui
+      - name: Test
+        run: ./target/release/vera64 test --roms open --out test-out tests/scripts
+      - name: Pack
+        run: |
+          PY=$(command -v python3 || command -v python)
+          V=${GITHUB_REF_NAME}; [ "$GITHUB_REF_TYPE" = tag ] || V=dev
+          "$PY" tools/package.py "$V" ${{ matrix.plat }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.plat }}
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+          if-no-files-found: error
+  publish:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: files, merge-multiple: true }
+      - name: Attach to the release
+        run: |
+          # README links to releases/latest/download/vera64-guide.pdf: carry the PDF over from the last release
+          # unless this one already has its own
+          if ! gh release view "$TAG" --json assets --jq '.assets[].name' 2>/dev/null | grep -qx vera64-guide.pdf; then
+            gh release download --pattern vera64-guide.pdf --dir files || echo "::warning::no vera64-guide.pdf to carry over"
+          fi
+          cd files && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --verify-tag --title "VERA64 ${TAG/-/ }" --generate-notes
+          gh release upload "$TAG" * --clobber

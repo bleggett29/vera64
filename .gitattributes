@@ -1,2 +1,4 @@
 open-roms/** linguist-vendored
 dos1541/** linguist-vendored
+# the same bytes on every system (tests compare them)
+* -text

@@ -23,6 +23,13 @@ It emulates the 6510, VIC-II (PAL, NTSC, PAL-N), CIAs, SID (reSID 1.0, one or tw
 true-drive 1541 and 1581, datasette, cartridges including EasyFlash and freezers, REU, GeoRAM,
 mouse and paddles.
 
+## Download
+
+Ready-made programs are under [Releases](https://github.com/bleggett29/vera64/releases/latest):
+Linux x86-64, Linux ARM64 (Raspberry Pi 4 and 5 with a 64-bit system, DGX Spark and the like) and 64-bit Windows.
+Unpack and run; there is nothing to install. The Windows programs are not signed, so SmartScreen may
+warn the first time.
+
 ## Build and run
 
 You need a current Rust toolchain.

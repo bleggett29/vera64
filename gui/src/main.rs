@@ -5,6 +5,9 @@
 // Copyright (C) 2026 VERA Labs by Brian Scott.
 // Licensed under the GNU General Public License v3 or later.
 
+// no console window behind the GUI on Windows
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 mod audio;
 mod keys;
 
