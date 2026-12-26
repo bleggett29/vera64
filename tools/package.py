@@ -96,6 +96,14 @@ for p in crates:
         texts.setdefault(f.read_text(encoding='utf-8', errors='replace').replace('\r\n', '\n').strip(), []).append(f"{p['name']} {p['version']}")
     for f in sorted(d.glob('fonts/*.txt')) + sorted(d.glob('fonts/*LICENSE*')):     # egui's built-in fonts
         texts.setdefault(f.read_text(encoding='utf-8', errors='replace').strip(), []).append(f"{p['name']} {f.name}")
+# a crate under the Boost license only, without its text: the same text comes with another crate (clipboard-win
+# has it from error-code, which it needs and which is by the same author)
+boost = next((t for t in texts if t.startswith('Boost Software License - Version 1.0')), None)
+for p in crates:
+    if p['name'] in bare and p['license'] == 'BSL-1.0' and boost:
+        texts[boost].append(f"{p['name']} {p['version']}")
+        bare.remove(p['name'])
+
 s = 'Rust crates in these programs, and their licences.\n\n' + '\n'.join(body) + '\n'
 for t, who in texts.items():
     s += '\n' + '=' * 78 + '\n' + ', '.join(dict.fromkeys(who)) + '\n' + '-' * 78 + '\n' + t + '\n'
