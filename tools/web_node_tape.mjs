@@ -2,7 +2,7 @@
 import fs from 'fs';
 const e = (await WebAssembly.instantiate(fs.readFileSync('web/www/vera64.wasm'), {})).instance.exports;
 const put = (b) => { const p = e.v64_alloc(b.length); new Uint8Array(e.memory.buffer, p, b.length).set(b); return [p, b.length]; };
-const R='/home/claude/roms/';
+const R = (process.env.VERA64_ROMS || 'roms') + '/';
 e.v64_init(...['basic-901226-01.bin','kernal-901227-03.bin','chargen-901225-01.bin','dos1541-325302-01_901229-05.bin'].map(f=>put(fs.readFileSync(R+f))).flat());
 for (let i=0;i<150;i++) e.v64_frame();
 if (e.v64_tape_insert(...put(fs.readFileSync(process.argv[2])))) throw 'tape';

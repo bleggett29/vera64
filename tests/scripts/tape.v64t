@@ -1,7 +1,7 @@
 # The datasette: LOAD from a .tap in the KERNAL's own format (v1 and v0),
 # the sense line on $01 bit 4, the motor on $01 bit 5, and a .t64 copied into
 # memory. (SAVE to tape: tape-save.v64t.)
-# (Timing is checked against x64sc by tools/vice_cp.py --tape; see README.)
+# (Timing is checked against x64sc by tools/vice_cp.py --tape; see docs/REFERENCE.md.)
 name "Datasette (.tap, .t64)"
 wait "READY."
 expect mem $01 & $10 == $10                           # no key down: sense high

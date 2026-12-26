@@ -3,7 +3,7 @@
 //! A script (`*.v64t`) is a list of steps, one per line. Each script gets a
 //! fresh machine. Steps drive the machine (disk, type, keys, run, wait …) and
 //! `expect` lines check it (screen text, memory, registers, a screenshot
-//! against a golden PNG, sound against a golden WAV). See README.md, "Tests".
+//! against a golden PNG, sound against a golden WAV). See docs/REFERENCE.md, "Tests".
 //
 // Copyright (C) 2026 VERA Labs by Brian Scott. Derived from VICE, (C) the VICE Team.
 // Licensed under the GNU General Public License v3 or later.

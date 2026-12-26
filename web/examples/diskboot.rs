@@ -2,7 +2,8 @@
 use vera64_web::*;
 fn main() {
     let a: Vec<String> = std::env::args().collect();
-    let r = |f: &str| std::fs::read(format!("/home/claude/roms/{f}")).unwrap();
+    let dir = std::env::var("VERA64_ROMS").unwrap_or_else(|_| "roms".into());
+    let r = |f: &str| std::fs::read(format!("{dir}/{f}")).unwrap();
     let (b, k, c, d) = (r("basic-901226-01.bin"), r("kernal-901227-03.bin"), r("chargen-901225-01.bin"), r("dos1541-325302-01_901229-05.bin"));
     v64_init(b.as_ptr(), b.len(), k.as_ptr(), k.len(), c.as_ptr(), c.len(), d.as_ptr(), d.len());
     for _ in 0..150 { v64_frame(); }

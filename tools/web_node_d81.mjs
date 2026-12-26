@@ -3,7 +3,7 @@
 import fs from 'fs';
 const e = (await WebAssembly.instantiate(fs.readFileSync('web/www/vera64.wasm'), {})).instance.exports;
 const put = (b) => { const p = e.v64_alloc(b.length); new Uint8Array(e.memory.buffer, p, b.length).set(b); return [p, b.length]; };
-const R = (process.argv[3] || '/home/claude/roms') + '/';
+const R = (process.argv[3] || process.env.VERA64_ROMS || 'roms') + '/';
 const text = () => { const b = new Uint8Array(e.memory.buffer, e.v64_screen_text(), 1000); let s = []; for (let r = 0; r < 25; r++) s.push(String.fromCharCode(...b.subarray(r * 40, r * 40 + 40)).trimEnd()); return s; };
 const run = (n) => { for (let i = 0; i < n; i++) e.v64_frame(); };
 const ok = (c, m) => { console.log((c ? 'ok    ' : 'FAIL  ') + m); if (!c) process.exitCode = 1; };

@@ -3,7 +3,7 @@
 //! Request:  {"cmd":"step","n":10}
 //! Response: {"ok":true, ...} or {"ok":false,"error":"..."}
 //!
-//! See README.md for the full command list.
+//! See docs/REFERENCE.md for the full command list.
 //
 // Copyright (C) 2026 VERA Labs by Brian Scott.
 // Licensed under the GNU General Public License v3 or later.

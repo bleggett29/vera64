@@ -240,7 +240,7 @@ for s in cmp disk misc keys; do
   echo "Built-in ROMs against Commodore's, $s (tests/openroms/README.md lists the expected differences):"
   CBM_ROMS="$R" VERA64=$B python3 tests/openroms/$s.py | tail -4
 done
-echo "The built-in 1541 DOS against Commodore's (README, \"The 1541's built-in DOS\", lists the expected differences):"
+echo "The built-in 1541 DOS against Commodore's (docs/REFERENCE.md, \"The 1541's built-in DOS\", lists the expected differences):"
 CBM_ROMS="$R" VERA64=$B python3 tests/dos1541/rel.py cmp rec5 rec100 seq pos over exact reopen short getpart len254 grow valid scr scrbig | tail -1
 CBM_ROMS="$R" VERA64=$B python3 tests/dos1541/everyday.py names dirpat many types newq new dirchan splat repl long wscr dev mr r3 | tail -1
 CBM_ROMS="$R" VERA64=$B python3 tests/dos1541/dirbytes.py | grep -v " same$" || echo "directory bytes: all same"
