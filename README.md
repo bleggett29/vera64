@@ -3,7 +3,9 @@
 A cycle-exact Commodore 64 for developers and their AI agents, written in Rust and
 ported from VICE's x64sc. It is a debugger first. The emulator is the byproduct.
 
-**[Try it in your browser](https://bleggett29.github.io/vera64/)**: no install and no ROMs to find.
+**[Try the emulator in your browser](https://bleggett29.github.io/vera64/)**: no install and no ROMs to find.
+The web page is the emulator only. The debugger, MCP server, profiler and scripted tests are
+in the desktop build; see [Build and run](#build-and-run).
 
 ![VERA64 at its start screen](docs/boot.png)
 

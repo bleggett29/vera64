@@ -33,7 +33,7 @@ header p{margin:0;color:var(--soft);flex:1 1 320px}
 </style>
 <header>
   <h1>VERA<span>64</span><span class="stripes" aria-hidden="true"><i style="background:#c8402c"></i><i style="background:#e0892c"></i><i style="background:#e8c53a"></i><i style="background:#4f9b4a"></i><i style="background:#3f6fb5"></i></span></h1>
-  <p>A cycle-exact Commodore 64 with true-drive 1541 and 1581, ported from VICE to Rust and running here as WebAssembly. Drop a .d64, .g64, .d81, .prg, .crt, .tap or .t64 on the screen.</p>
+  <p>A cycle-exact Commodore 64 with true-drive 1541 and 1581, ported from VICE to Rust and running here as WebAssembly. Drop a .d64, .g64, .d81, .prg, .crt, .tap or .t64 on the screen. <strong>This page is the emulator only.</strong> The debugger and developer tools are in the <a href="https://github.com/bleggett29/vera64">desktop build</a>.</p>
 </header>
 
 <style>
@@ -144,6 +144,7 @@ kbd{font:600 12px "IBM Plex Sans",sans-serif;background:var(--key);color:var(--k
   </dl>
   <h2>About</h2>
   <p>The same Rust core as the desktop VERA64, built for the web: cycle-exact 6510, VIC-II and CIAs, reSID 1.0 with the new 8580 filter, a 1541 with the GCR flux path and a 1581, all checked against VICE 3.7.1.</p>
+  <p>Not on this page: the debug server, MCP server, breakpoints and disassembly, source-level debugging, profiler, scripted tests, and controls for GeoRAM, mouse, paddles and a second SID. Those come with the <a href="https://github.com/bleggett29/vera64">desktop build</a>.</p>
   <p>The built-in C64 ROMs are <a href="https://github.com/MEGA65/open-roms">Open ROMs</a> (GNU LGPL 3 or later) with the BASIC finished by VERA Labs from Microsoft's 6502 BASIC source (MIT license). The changed source is in VERA64's own source tree, under open-roms. The 1541's built-in DOS is Pascual Candel Palazón's clean-room DOS (MIT license), finished by VERA Labs; its source is under dos1541.</p>
   <p>Disks auto-start with LOAD"*",8,1 and RUN. What the C64 writes to a disk stays in memory until you save the disk.</p>
   <p>Save snapshot keeps the whole machine as a .v64s file (open it again to carry on exactly). Save as PRG writes a program that carries on from this moment on any C64: LOAD and RUN it.</p>

@@ -1327,6 +1327,9 @@ for a game repository.
 
 ## Web
 
+The web page is the emulator only: it has no debug server, MCP, debugger, profiler or test runner,
+and no controls for GeoRAM, mouse, paddles or a second SID.
+
 `web/` builds the core to WebAssembly and runs it in a browser page
 (`web/www/index.html` + `web/www/vera64.wasm`). There is no wasm-bindgen and
 no JavaScript build step: the crate exports a small C ABI (`v64_init`,
