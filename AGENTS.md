@@ -26,20 +26,29 @@ No ROM files are needed. The web page is the emulator only and can't be driven.
 
 ### A first session from a shell
 
+Run this in the folder where you unpacked a download; `examples/hello.prg` comes with it (in the
+source tree it is `tests/scripts/data/tape/hello.prg`). Put the folder on the PATH or write
+`./vera64` (`.\vera64.exe` on Windows).
+
 ```
 vera64 serve --port 6510 &
 vera64 ctl wait READY.                  # run until this text is on the screen
-vera64 ctl load game.prg                # a PRG into RAM; for a disk: ctl disk game.d64
-vera64 ctl break '$0810'                # quote $ or the shell eats it
-vera64 ctl paste 'RUN\r'                # \r is RETURN
-vera64 ctl run 5s                       # stops early at a breakpoint and says so
-vera64 ctl regs
-vera64 ctl dis
-vera64 ctl screen                       # the text screen as text
+vera64 ctl load examples/hello.prg      # a PRG into RAM; for a disk: ctl disk FILE.d64
+vera64 ctl break '$ffd2'                # stop where the KERNAL prints a character. Quote $ or the shell eats it
+vera64 ctl paste 'RUN\r'                # \r is RETURN. Nothing happens yet: time stands still
+vera64 ctl run 5s                       # says "stopped: breakpoint" long before the 5 seconds are over
+vera64 ctl regs                         # A holds the character to be printed
+vera64 ctl dis                          # the code at the PC
+vera64 ctl call snapshot_save name=here # come back to this moment with: call snapshot_load name=here
+vera64 ctl unbreak all
+vera64 ctl run 1s                       # says "stopped: frames": the time was up
+vera64 ctl screen                       # the text screen as text: TAPE LOAD OK
 vera64 ctl shot now.png                 # the picture
-vera64 ctl call snapshot_save name=here # come back with: call snapshot_load name=here
 vera64 ctl call quit
 ```
+
+For your own program, break at an address of its code, or at a label once you have loaded its symbols (below).
+If a port is taken, use another one: `serve --port 6610`, then `ctl --port 6610 COMMAND` or set `VERA64_PORT=6610`.
 
 `vera64 ctl help` lists the rest. `ctl call NAME key=value` reaches every command of the debug server.
 
@@ -75,7 +84,8 @@ vera64 ctl call quit
 
 ### Leave a test behind
 
-When you fix something, write it down as a script, so it stays fixed:
+When you fix something, write it down as a script, so it stays fixed. To try this one, save it as
+`examples/hello.v64t`, next to `hello.prg`; file names in a script are relative to the script:
 
 ```
 # hello.v64t
@@ -86,8 +96,7 @@ expect text "READY."
 expect border 6
 ```
 
-(`hello.prg` is in the `examples` folder of the downloads.) `vera64 test hello.v64t` exits with 0 when everything passed and 1 when something failed. Paths are relative to the
-script. A missing golden picture or sound is written on the first run, so look at it before you
+`vera64 test examples/hello.v64t` exits with 0 when everything passed and 1 when something failed. A missing golden picture or sound is written on the first run, so look at it before you
 trust it.
 
 ### Safety

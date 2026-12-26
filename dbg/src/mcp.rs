@@ -313,7 +313,7 @@ pub fn serve_stdio(roms: &str, setup: impl FnOnce(&mut Session)) {
 /// machine. One emulator shared by all clients; bind to 127.0.0.1 unless told.
 pub fn serve_http(roms: &str, bind: &str, token: Option<String>, setup: impl FnOnce(&mut Session)) {
     let s = new_session(roms, setup);
-    let l = std::net::TcpListener::bind(bind).expect("bind");
+    let l = crate::server::listen(bind, "--http ADDR:PORT");
     serve_http_shared(std::sync::Arc::new(std::sync::Mutex::new(s)), l, token);
 }
 

@@ -2386,6 +2386,18 @@ pub fn serve(roms: &str, port: u16) {
     serve_with(roms, port, |_| {});
 }
 
+/// Listen on ADDR, or say what is wrong and how to pick another port, and exit.
+pub fn listen(addr: &str, option: &str) -> TcpListener {
+    TcpListener::bind(addr).unwrap_or_else(|e| {
+        if e.kind() == std::io::ErrorKind::AddrInUse {
+            eprintln!("vera64: {} is already in use by another program (or another VERA64); choose another port with {}", addr, option);
+        } else {
+            eprintln!("vera64: can't listen on {}: {}", addr, e);
+        }
+        std::process::exit(2)
+    })
+}
+
 /// `serve` with a setup hook for the machine (the CLI's `--model`, `--d64`, `--audio-in`, ...).
 pub fn serve_with(roms: &str, port: u16, setup: impl FnOnce(&mut Session)) {
     let mut s = match Session::new(roms) {
@@ -2396,7 +2408,7 @@ pub fn serve_with(roms: &str, port: u16, setup: impl FnOnce(&mut Session)) {
         }
     };
     setup(&mut s);
-    let l = TcpListener::bind(("127.0.0.1", port)).expect("bind");
+    let l = listen(&format!("127.0.0.1:{}", port), "--port N");
     eprintln!("vera64 debug server on 127.0.0.1:{}", port);
     for conn in l.incoming() {
         let Ok(conn) = conn else { continue };

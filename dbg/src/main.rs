@@ -10,8 +10,8 @@ use vera64_core::C64;
 
 use vera64_dbg::{mcp, server, shot};
 
-fn usage() -> ! {
-    eprintln!(
+fn usage_text() -> String {
+    format!(
         "usage:\n\
   vera64 boot [--roms DIR] [--model M] [--d64 FILE.d64|.g64|.d81] [--cart FILE] [--reu KB] [--type TEXT] [--frames N] [--png FILE] [--wav FILE]\n\
                 [--audio-in WAV]... [--audio-once] [--audio-level X]   (stream WAVs to the SID EXT IN; repeats queue)\n\
@@ -32,7 +32,11 @@ ROMs: built in unless others are selected. A roms folder is only a list to pick 
   where the 1581's ROM is. --roms DIR (or $VERA64_ROMS): the C64's and the drives' ROMs from DIR.\n\
   --roms open:DIR: only the drives' from DIR. --roms open: nothing but the built-in ones.\n\
 models M: c64c (default) c64 ntsc newntsc oldntsc drean"
-    );
+    )
+}
+
+fn usage() -> ! {
+    eprintln!("{}", usage_text());
     std::process::exit(2)
 }
 
@@ -176,6 +180,12 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.len() < 2 {
         usage();
+    }
+    // help asked for is no error: to stdout, and nothing is started. `ctl` and `test` have
+    // their own (and in `ctl` it could be part of what is typed).
+    if matches!(args[1].as_str(), "help" | "--help" | "-h") || (!matches!(args[1].as_str(), "ctl" | "test") && args[2..].iter().any(|a| a == "--help" || a == "-h")) {
+        println!("{}", usage_text());
+        return;
     }
     // --roms, else $VERA64_ROMS, else the built-in Open ROMs (drive ROMs from ./roms)
     let roms = arg(&args, "--roms").unwrap_or_else(vera64_dbg::default_roms);

@@ -443,7 +443,9 @@ fn command(t: &mut Target, w: &[String], as_json: bool) -> Result<String, String
             m.insert("cmd".into(), json!(name));
             for kv in &w[2..] {
                 let (k, v) = kv.split_once('=').ok_or(format!("call: {:?} isn't KEY=VALUE", kv))?;
-                m.insert(k.to_string(), value(v));
+                // these are text whatever they look like: hex=02 isn't the number 2
+                let text = matches!(k, "hex" | "text" | "name" | "path" | "file" | "cond" | "attach" | "save" | "input");
+                m.insert(k.to_string(), if text && !v.starts_with('"') { json!(v) } else { value(v) });
             }
             let v = t.call(&Value::Object(m))?;
             Ok(serde_json::to_string_pretty(&v).unwrap_or_default() + "\n")
