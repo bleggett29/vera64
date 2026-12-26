@@ -1,0 +1,47 @@
+# Source-level debugging on a small cc65 program (C and assembler):
+# breakpoints on source lines, step, next, finish, C variables by name.
+# data/srcdbg/ holds the source, the PRG and the ld65 debug file
+# (cl65 -t c64 -g -Oi -Wl --dbgfile,hello.dbg -o hello.prg hello.c border.s).
+# (C) 2026 VERA Labs by Brian Scott. GPL-3.0-or-later.
+name "source-level debugging (cc65 C + asm)"
+
+debuginfo data/srcdbg/hello.dbg
+prg data/srcdbg/hello.prg
+break hello.c:26                   # total = 0;
+type "RUN\r"
+continue
+expect src "hello.c:26"
+expect function main
+next
+expect src "hello.c:27"            # add_squares(5);
+step                               # into add_squares: cc65 gives its "{" the entry code
+expect function add_squares
+expect src "hello.c:17"
+next
+expect src "hello.c:19"            # for (i = 1; i <= upto; ++i) {
+next
+expect src "hello.c:20"            # total += square(i);
+step                               # into square
+expect function square
+expect src "hello.c:10"
+finish                             # back in add_squares, just after the call (mid-line)
+expect function add_squares
+expect src "hello.c:20"
+expect mem _total == 0             # the += happens after square returns
+next
+expect mem _total == 1
+finish                             # the rest of the loop
+expect src "hello.c:28"            # flash_border(total & 15);
+expect mem _total == 55            # 1+4+9+16+25
+break _flash_border
+continue
+expect src "border.s:6"            # assembler: sta $d020
+step
+expect src "border.s:7"
+finish
+expect function main
+expect border 7                    # 55 & 15
+expect background 8
+cmd {"cmd":"break_clear"}
+run 1s
+expect text "TOTAL 55"

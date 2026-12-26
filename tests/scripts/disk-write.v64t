@@ -1,0 +1,32 @@
+# Format a blank disk on the true-drive 1541, SAVE a program, LOAD it back,
+# and check the drive and the written image.
+# Each command starts with \x93 (CLR/HOME) so the next READY. is a new one.
+# (C) 2026 VERA Labs by Brian Scott. GPL-3.0-or-later.
+name "1541 format, save and load"
+require rom dos1541
+
+disk data/blank.d64
+wait "READY."
+run 2s                           # the drive takes longer to start than the C64 on the built-in ROMs
+paste "\x93OPEN15,8,15,\"N:VERA64 TEST,V6\":CLOSE15\r"
+run 1s
+expect drive motor on
+wait drive idle timeout 180s
+paste "\x9310 PRINT\"HELLO FROM DISK\"\r"
+paste "\x93SAVE\"HELLO\",8\r"
+wait "READY." timeout 60s
+wait drive idle timeout 30s
+expect drive written yes
+paste "\x93NEW\r"
+paste "\x93LOAD\"$\",8\r"
+wait "READY." timeout 30s
+paste "\x93LIST\r"
+wait "BLOCKS FREE" timeout 5s
+expect text "\"VERA64 TEST     \" V6 2A"
+expect text "1    \"HELLO\"            PRG"
+expect text "663 BLOCKS FREE."
+paste "\x93LOAD\"HELLO\",8\r"
+wait "READY." timeout 30s
+paste "\x93RUN\r"
+wait "HELLO FROM DISK" timeout 5s
+save disk disk-write.d64          # into the --out folder

@@ -1,0 +1,23 @@
+# The cycle profiler on a raster interrupt: the handler's raster time per
+# frame, a routine it calls, and the main loop's share; a frame map picture,
+# a JSON report and folded stacks go to the --out folder.
+# data/rasterirq/: rasterirq.s and its build (see the top of the file).
+# (C) 2026 VERA Labs by Brian Scott. GPL-3.0-or-later.
+name "profiler: raster interrupt time"
+
+symbols data/rasterirq/rasterirq.lbl
+prg data/rasterirq/rasterirq.prg run
+run 1s
+profile on
+run 2s
+expect time irq > 7 lines            # the handler waits out 8 raster lines …
+expect time irq max < 10 lines       # … and never takes more than 10
+expect time wait_lines > 7 lines
+expect time wait_lines max < 9 lines
+expect time count > 50%              # the main loop gets the rest
+expect time count < 100%
+profile map rasterirq-frame.png
+profile report rasterirq-profile.json
+profile folded rasterirq.folded
+profile off
+expect border 14

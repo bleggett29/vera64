@@ -1,0 +1,29 @@
+# The converters (vera64-pack) from a script: a WAV into a REUAUDIO image and
+# generated frames into a BDV2 image, each loaded straight into the REU, then
+# read back by the C64 through the REU's DMA.
+# (C) 2026 VERA Labs by Brian Scott. GPL-3.0-or-later.
+name "Converters into the REU"
+wait "READY."
+
+pack audio data/audioin/tone440.wav tone.reu load
+# REU $000000 -> C64 $C000, 32 bytes: $DF02/3 C64 address, $DF04-6 REU
+# address, $DF07/8 length, then $DF01 = $91 (execute now, REU to C64)
+paste "POKE57090,0:POKE57091,192:POKE57092,0:POKE57093,0:POKE57094,0\r"
+paste "POKE57095,32:POKE57096,0:POKE57089,145\r"
+run 1s
+expect mem $c000 == $52                 # "REUR"
+expect mem $c001 == $45
+expect mem $c002 == $55
+expect mem $c003 == $52
+
+# three 320x200 gray frames (a gradient) and the tone, into a 1 MB BDV2 image:
+# verified as it is written (every frame decoded back), then loaded
+pack video data/pack/frames3.raw frames.reu fps 24 audio data/audioin/tone440.wav size 1048576 load
+# (a bigger REU went in for it, its registers fresh: set them all again)
+paste "POKE57090,0:POKE57091,192:POKE57092,0:POKE57093,0:POKE57094,0\r"
+paste "POKE57095,32:POKE57096,0:POKE57089,145\r"
+run 1s
+expect mem $c000 == $42                 # "BDV2"
+expect mem $c001 == $44
+expect mem $c002 == $56
+expect mem $c003 == $32

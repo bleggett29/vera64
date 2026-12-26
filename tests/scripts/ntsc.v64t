@@ -1,0 +1,41 @@
+# NTSC machines: the KERNAL sees an NTSC VIC-II, the screen is 384x247, and
+# a BASIC program runs the same. (C) 2026 VERA Labs by Brian Scott. GPL-3.0-or-later.
+name "NTSC models"
+require rom commodore
+
+model ntsc                         # C64 NTSC: 6567R8 (65 cycles x 263 lines), 6526, 6581
+wait "READY."
+expect line 1 "    **** COMMODORE 64 BASIC V2 ****"
+expect mem $02a6 == 0              # the KERNAL's PAL/NTSC flag: NTSC
+expect screen golden/ntsc-ready.png
+type "10 PRINT 6*7\rRUN\r"
+wait "42"
+
+model oldntsc                      # early NTSC: 6567R56A (64 cycles x 262 lines)
+wait "READY."
+expect mem $02a6 == 0
+
+model newntsc                      # C64C NTSC: 8562, 6526A, 8580
+wait "READY."
+expect mem $02a6 == 0
+expect screen golden/ntsc-ready.png
+
+model c64c                         # and back to PAL
+wait "READY."
+expect mem $02a6 == 1
+expect screen golden/ready.png
+
+# a snapshot taken on NTSC carries on exactly, even when loaded into a PAL session
+model ntsc
+wait "READY."
+type "10 POKE 53280,PEEK(53266) AND 15:GOTO 10\rRUN\r"
+run 400                            # typing done, the border follows the raster
+save snapshot ntsc.v64s
+run 100
+expect screen ${OUT}/ntsc-after.png   # (written on the first run through, compared below)
+model c64c
+wait "READY."
+load snapshot ${OUT}/ntsc.v64s
+expect mem $02a6 == 0
+run 100
+expect screen ${OUT}/ntsc-after.png

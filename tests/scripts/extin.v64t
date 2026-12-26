@@ -1,0 +1,131 @@
+# EXTIN.PRG: filter modes (M), resonance (R / SHIFT+R), auto-wah (W),
+# defaults (D), the KICK preset (K) with restore, and fine cutoff (, / .).
+# Runs without an attached WAV, so the screen says NO TRACK INFO and the
+# controls must still work.
+# (C) 2026 VERA Labs by Brian Scott. GPL-3.0-or-later.
+name "EXTIN filter controls"
+
+wait "READY."
+prg data/extin/EXTIN.PRG run
+run 20
+expect text "NO TRACK INFO"
+expect text "FILTER: OFF  CUTOFF: 2047"
+expect text "MODE: LOW"
+expect text "RES:  0"
+expect text "WAH: OFF"
+expect mem $d417 00
+expect mem $d418 1f
+
+# M cycles LOW, BAND, HIGH, NOTCH (LP+HP), LOW+BAND and back to LOW
+key M
+expect mem $d418 2f
+expect text "MODE: BAND"
+key M
+expect mem $d418 4f
+expect text "MODE: HIGH"
+key M
+expect mem $d418 5f
+expect text "MODE: NOTCH"
+key M
+expect mem $d418 3f
+expect text "MODE: LOW+BAND"
+key M
+expect mem $d418 1f
+expect text "MODE: LOW"
+expect mem $d417 00
+
+# F is FILTEX only: it leaves resonance and the mode alone
+key F
+expect mem $d417 08
+expect mem $d418 1f
+expect text "FILTER: ON"
+key F
+expect mem $d417 00
+expect text "FILTER: OFF"
+
+# R raises resonance, SHIFT+R lowers it; F keeps the resonance nibble
+key R
+expect mem $d417 10
+expect text "RES:  1"
+key F
+expect mem $d417 18
+key F
+expect mem $d417 10
+key LSHIFT R frames 3
+expect mem $d417 00
+expect text "RES:  0"
+
+# KICK: filter on, LOW, cutoff 32, resonance 0, wah off; K again restores
+key M
+key K
+expect mem $d418 1f
+expect mem $d417 08
+expect text "CUTOFF: 0032"
+expect text "MODE: LOW"
+expect text "WAH: OFF"
+expect mem $0601 0b 09 03 0b                     # KICK on row 12
+key R
+key R
+expect mem $d417 28
+expect text "RES:  2"
+expect mem $0601 0b 09 03 0b                     # KICK stays while R tunes it
+key K
+expect mem $d418 2f                              # back to BAND, filter off
+expect mem $d417 00
+expect text "CUTOFF: 2047"
+expect text "MODE: BAND"
+expect text "RES:  0"
+expect mem $0601 20 20 20 20
+
+# comma / period: fine cutoff, 4 at a time
+key ,
+expect text "CUTOFF: 2043"
+key .
+expect text "CUTOFF: 2047"
+key D
+key K
+key .
+key .
+expect text "CUTOFF: 0040"
+expect mem $1630 28 00
+key ,
+key ,
+key ,
+expect mem $1630 1c 00
+expect text "CUTOFF: 0028"
+
+# W cycles the auto-wah
+key D
+key W
+expect text "WAH: SLOW"
+key W
+expect text "WAH: MEDIUM"
+key W
+expect text "WAH: FAST"
+key W
+expect text "WAH: FOLLOW"
+key W
+expect text "WAH: OFF"
+
+# D puts everything back to defaults
+key F
+key M
+key R
+key W
+key D
+expect mem $d418 1f
+expect mem $d417 00
+expect text "CUTOFF: 2047"
+expect text "FILTER: OFF"
+expect text "MODE: LOW"
+expect text "RES:  0"
+expect text "WAH: OFF"
+
+# RUN/STOP silences the SID and clears the mailbox signature
+key STOP frames 3
+run 10
+expect mem $d418 00
+expect mem $d417 00
+expect mem $d415 00
+expect mem $d416 00
+expect mem $c900 00

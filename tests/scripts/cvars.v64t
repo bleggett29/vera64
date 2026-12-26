@@ -1,0 +1,58 @@
+# C variables by name in a cc65 program: parameters, locals, recursion,
+# variadic calls, arrays, pointers, typedefs, globals; and the C call stack.
+# data/cvars/: cl65 -t c64 -g -Oi -Wl --dbgfile,cvars.dbg -o cvars.prg cvars.c
+# (C) 2026 VERA Labs by Brian Scott. GPL-3.0-or-later.
+name "C variables by name (cc65)"
+
+debuginfo data/cvars/cvars.dbg
+prg data/cvars/cvars.prg
+break cvars.c:23                   # scale(): return result;
+break cvars.c:30                   # fact(): r = k * fact(k - 1);
+break cvars.c:45                   # sum(): return total;
+break cvars.c:56                   # fill(): end of the loop
+break cvars.c:68                   # main(): counter = ...
+type "RUN\r"
+
+continue                           # scale(-300, 7)
+expect function scale
+expect var value == -300           # int parameter, pushed by the caller
+expect var factor == 7             # byte (typedef) parameter, pushed by scale itself (__fastcall__)
+expect var factor type byte
+expect var result == 2100          # -2100 * -1
+expect var sign == -1              # signed char local
+
+continue                           # fact(5)
+expect var k == 5
+expect var r == 1
+continue
+continue
+continue                           # fact(2), three calls deeper
+expect var k == 2
+expect var k@1 == 3                # the same variable in the caller's call: fact(3)
+expect var k@3 == 5
+expect var r@1 == 1
+expect backtrace fact fact fact fact main
+
+continue                           # fill(table, 6): pointer and byte parameters
+expect function fill
+expect var len == 6
+expect var j == 6
+expect var table@1 "{0, 3, 6, 9, 12, 15}"   # main's array, through the caller's frame
+
+continue                           # sum(3, 10, 20, 30): variadic
+expect function sum
+expect var count == 3              # a fixed parameter above the variable ones
+expect var total == 60
+expect var i == 3
+
+continue                           # back in main
+expect function main
+expect var points == 2100
+expect var points type score_t
+expect var f == 120                # 5!
+expect var s == 60
+expect var table "{0, 3, 6, 9, 12, 15}"
+expect var counter == 1000         # globals, typed from their declarations
+expect var offset == -5
+expect var name "VERA"
+expect var big == 70000            # unsigned long

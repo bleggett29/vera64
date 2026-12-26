@@ -1,0 +1,15 @@
+# Power on to READY. and check the screen, colours and the KERNAL's state.
+# (C) 2026 VERA Labs by Brian Scott. GPL-3.0-or-later.
+name "boot to READY."
+require rom commodore
+
+wait "READY."
+expect line 1 "    **** COMMODORE 64 BASIC V2 ****"
+expect line 3 " 64K RAM SYSTEM  38911 BASIC BYTES FREE"
+expect line 5 "READY."
+expect border 14
+expect background 6
+expect mem $0288 == $04            # screen at $0400
+expect mem $c6 == 0                # keyboard buffer empty
+expect reg pc in $e5cd $e5d6       # waiting in the KERNAL's input loop
+expect screen golden/ready.png

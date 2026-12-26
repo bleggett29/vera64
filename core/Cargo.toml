@@ -1,0 +1,13 @@
+[package]
+name = "vera64-core"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+authors = ["VERA Labs by Brian Scott"]
+description = "Cycle-exact C64 emulator core ported from VICE"
+
+[dependencies]
+bincode = "1.3"
+miniz_oxide = "0.9.1"
+serde = { version = "1.0.230", features = ["derive"] }
+serde-big-array = "0.5.1"

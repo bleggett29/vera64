@@ -1,0 +1,23 @@
+# The RADLANDS image converters (vera64-pack img.rs) from a script: one
+# picture through pack art, plate and screen, each output compared byte for
+# byte with what the Python originals (mkart.py, mc16.py, mkloadmc.py) wrote
+# for it; then the loading screen loaded into RAM.
+# (C) 2026 VERA Labs by Brian Scott. GPL-3.0-or-later.
+name "Image converters (art, plate, screen)"
+wait "READY."
+
+pack art art data/packimg/plate.png
+expect file art/arts.bin same data/packimg/arts.bin
+expect file art/art_off.bin same data/packimg/art_off.bin
+expect file art/art.h same data/packimg/art.h
+expect file art/art/0.rec same data/packimg/0.rec
+
+pack plate data/packimg/plate.png plate.bin preview plate-preview.png
+expect file plate.bin same data/packimg/plate.bin
+expect file plate.bin size 10001
+
+pack screen data/packimg/plate.png screen.prg load
+expect file screen.prg same data/packimg/plate-screen.prg
+# colour RAM data at $C328-$C70F (the loader copies it to $D800)
+expect mem $c328 == $02
+expect mem $c70f == $02

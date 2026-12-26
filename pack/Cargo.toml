@@ -1,0 +1,14 @@
+[package]
+name = "vera64-pack"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+authors = ["VERA Labs by Brian Scott"]
+description = "REU audio (REUAUDIO fmt 3) and video (BDV2) packers and the RADLANDS image converters for VERA64; no emulator code"
+
+[dependencies]
+png = "0.17"
+
+[lib]
+name = "vera64_pack"
+path = "src/lib.rs"

@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>VERA64 — the C64 dev tool</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+  :root { --fg:#1f2328; --mute:#59636e; --line:#d1d9e0; --soft:#f6f8fa; --tag:#ddf4ff; --tagfg:#0969da; }
+  * { box-sizing: border-box; }
+  body { font: 10.6pt/1.5 "Inter", "DejaVu Sans", sans-serif; color: var(--fg); margin: 0; }
+  h1 { font-size: 22pt; margin: 0 0 4px; letter-spacing: -0.01em; }
+  h2 { font-size: 13.5pt; margin: 20px 0 8px; padding-bottom: 4px; border-bottom: 1px solid var(--line); break-after: avoid; }
+  h3 { font-size: 11pt; margin: 14px 0 6px; break-after: avoid; }
+  p { margin: 6px 0; }
+  .meta { color: var(--mute); font-size: 9pt; padding-bottom: 10px; border-bottom: 2px solid var(--fg); margin-bottom: 14px; }
+  .tag { display: inline-block; background: var(--tag); color: var(--tagfg); border-radius: 3px; padding: 0 5px; font-size: 7.8pt; margin: 1px 1px; }
+  code, pre { font-family: "DejaVu Sans Mono", monospace; font-size: 8.4pt; }
+  code { background: var(--soft); border-radius: 3px; padding: 0 3px; }
+  pre { background: var(--soft); border-radius: 5px; padding: 8px 10px; margin: 6px 0; white-space: pre-wrap; break-inside: avoid; line-height: 1.4; }
+  pre code { background: none; padding: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 6px 0 10px; font-size: 9.2pt; }
+  tr { break-inside: avoid; }
+  th { text-align: left; color: var(--mute); font-size: 7.8pt; letter-spacing: .05em; text-transform: uppercase; background: var(--soft); }
+  th, td { padding: 4px 7px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td:first-child { width: 30%; }
+  td.k { font-weight: 600; }
+  ul { margin: 4px 0 6px; padding-left: 18px; }
+  li { margin: 2px 0; }
+  .note { color: var(--mute); font-size: 9pt; }
+  .hw { border-left: 3px solid #9a6700; background:#fff8e6; padding: 3px 8px; margin: 6px 0 10px; font-size: 9.2pt; }
+  .new { display:inline-block; font-size: 7pt; font-weight: 700; color:#1a7f37; border:1px solid #1a7f37; border-radius: 3px; padding: 0 3px; margin-left: 4px; vertical-align: 2px; }
+  .foot { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 6px; color: var(--mute); font-size: 8.4pt; }
+  .keep { break-inside: avoid; }
+  p.hw{break-inside:avoid}
+table.ref,table.ref td{font-size:8.2pt} table.ref code{font-size:7.8pt} table.ref td{padding:2px 6px;vertical-align:top} table.ref tr{break-inside:avoid} table.ref td:first-child{width:34%}
+</style>
+</head>
+<body>
+
+<h1>VERA64 — the C64 dev tool</h1>
+<div class="meta">25 December 2026 · stage 34 ·
+  <span class="tag">RUST</span><span class="tag">6510</span><span class="tag">VIC-II</span><span class="tag">1541</span><span class="tag">1581</span><span class="tag">reSID</span><span class="tag">PAL + NTSC + PAL-N</span><span class="tag">CRT</span><span class="tag">FREEZERS</span><span class="tag">REU</span><span class="tag">TAPE</span><span class="tag">MCP</span><span class="tag">WASM</span></div>
+
+<p><b>One sentence:</b> VERA64 is a <b>development tool for the Commodore 64</b>: a cycle-exact 6510
++ VIC-II + CIAs + 1541/1581 + SID core in Rust, ported from VICE x64sc 3.7.1. Around it are a scriptable JSON debug server, a
+<b>61-tool MCP server</b> for agents, C source-level debugging, a cycle profiler, a test runner for CI, a GUI
+debugger and a WebAssembly page. You can run C64 code, break it, look inside, measure it, change it,
+test it and try again, from a script or a conversation. It also works as an emulator, but that is
+a side effect, not the point.</p>
+
+<h2>What it is</h2>
+<p>VERA64 is built to be a good debugging target. The machine is the <code>vera64-core</code> library
+crate: 6510, VIC-II pixel pipeline for six chip models, two CIAs, a true 1541 (GCR and flux level) or 1581 (MFM) with its own 6502, reSID 1.0 with the 6581 and 8580 filters, and the expansion port. That
+machine is what you inspect, and the interfaces around it are built for driving it.</p>
+<ul>
+  <li><b>It is exact.</b> Everything it has been tested against matches VICE 3.7.1 to the clock and to the bit:
+    instructions, screenshots, audio samples, disk images. (The SID has three read-back fixes newer than 3.7.1; a switch turns them off, see <i>What is verified</i>.) On VICE's own test suite it passes all 1,125
+    tests the reference passes (see <i>What is verified</i>). A dev tool that lies about timing would be worthless.</li>
+  <li><b>It is inspectable.</b> You can read everything without side effects: registers, memory, disassembly, the chips (VIC, sprites, CIAs, SID), the drive, the cartridge and its flash chips, the text screen, and the frame as an image. With debug info loaded it also shows the C source line, the C variables and the call stack.</li>
+  <li><b>It is scriptable.</b> The debug server takes one JSON object per line over TCP, the MCP server offers
+    the same commands as tools, and test scripts (<code>.v64t</code>) put a C64 program under CI.</li>
+  <li><b>It is retryable.</b> Snapshots hold the whole machine (C64, drive and disk, SID, cartridge, RAM expansion), in memory or
+    as <code>.v64s</code> files. Load one and the machine carries on cycle for cycle. Any moment can also become a runnable PRG.</li>
+  <li><b>It is measurable.</b> The cycle profiler charges every cycle to a routine, a source line and the
+    beam position, so raster-time budgets can fail a build.</li>
+</ul>
+<p><b>It can be an emulator too.</b> <code>vera64 boot</code>, the GUI window and the web page all let you type and play. But the
+interface it is built around is the one a program talks to, not the one you sit at.</p>
+
+<h2>What you use it for</h2>
+<table>
+<tr><th>You want to …</th><th>Use</th></tr>
+<tr><td>boot a game from a disk and see it</td><td><code>load_disk</code> then <code>frame</code> (image + screen text + registers)</td></tr>
+<tr><td>find where a routine writes the wrong byte</td><td><code>break_add</code> with a <code>cond</code>, <code>watch_add</code>, <code>log</code></td></tr>
+<tr><td>debug the C code, not the assembly <span class="new">NEW</span></td><td><code>debuginfo</code>, <code>break_add "game.c:120"</code>, <code>step_line</code>, <code>finish</code>, <code>locals</code>, <code>var</code>, <code>backtrace</code></td></tr>
+<tr><td>find out where the frame time goes <span class="new">NEW</span></td><td><code>profile</code>, <code>profile_report</code>, <code>profile_map</code> (a picture of the frame by routine)</td></tr>
+<tr><td>check a change didn't break the game <span class="new">NEW</span></td><td><code>vera64 test</code> with a <code>.v64t</code> script: text, memory, screenshots, sound, C variables, raster budgets; JUnit XML</td></tr>
+<tr><td>step through a routine, or look at the last n instructions</td><td><code>step</code>, <code>trace</code>, <code>disasm</code></td></tr>
+<tr><td>follow a disk load from the drive's side</td><td><code>drive_log</code>, <code>drive_break_add</code>, <code>drive_mem</code>, <code>drive_disasm</code></td></tr>
+<tr><td>run a cartridge build, and save to its flash <span class="new">NEW</span></td><td><code>cart attach</code> (8K/16K/Ultimax, Ocean, Magic Desk, EasyFlash, …), <code>cart save</code></td></tr>
+<tr><td>freeze a running game and look around <span class="new">NEW</span></td><td><code>cart attach</code> an Action Replay / Retro Replay / Final Cartridge III, then <code>cart freeze:true</code></td></tr>
+<tr><td>test code that uses a RAM Expansion Unit <span class="new">NEW</span></td><td><code>reu size:512</code> (128 KB to 16 MB), cycle-exact DMA; <code>reu</code> shows the REC registers</td></tr>
+<tr><td>try it on an NTSC machine <span class="new">NEW</span></td><td><code>reset model:"ntsc"</code> (also <code>newntsc</code>, <code>oldntsc</code>, and <code>drean</code> for PAL-N)</td></tr>
+<tr><td>change a byte and try again</td><td><code>mem_write</code>, <code>snapshot_save</code> / <code>snapshot_load</code></td></tr>
+<tr><td>hand someone the exact moment <span class="new">NEW</span></td><td><code>snapshot_save path:</code> (a <code>.v64s</code> file), or <code>snapshot_prg</code>: a PRG that carries on from there on any C64</td></tr>
+<tr><td>let an agent play or test the game</td><td>MCP: <code>load_disk</code>, <code>frame</code>, <code>type</code>, <code>keys</code>, <code>run_until_text</code></td></tr>
+<tr><td>put it in a browser</td><td>the WebAssembly build (<code>web/</code>)</td></tr>
+</table>
+
+<h2>What VICE doesn't give you</h2>
+<p>VICE is the reference for correctness and remains the yardstick: every matching number later in this
+guide was measured against VICE 3.7.1. But VICE is an application with a text monitor and a binary remote
+protocol. VICE has no answer, or no single answer, for the things below, and they are what VERA64 was built around:</p>
+<ul>
+  <li><b>A JSON API on a socket.</b> VERA64 takes one JSON object per line over TCP. Anything with a socket speaks
+    it; <code>tools/v64.py</code> is a 14-line Python client with no dependencies.</li>
+  <li><b>MCP, an agent surface.</b> 61 tools over stdio or Streamable HTTP. Three are shaped for a driver who
+    cannot see the screen: <code>load_disk</code>, <code>run_until_text</code>, and <code>frame</code>, which returns a PNG, the decoded text screen and the registers in one reply.</li>
+  <li><b>C source-level debugging.</b> VERA64 reads cc65 and KickAssembler debug info. Breakpoints go on <code>file:line</code>, stepping works by source line, and cc65 overlays are told apart. C variables appear by name with their types and values, for every active call, recursion included. A backtrace shows each call's source line.</li>
+  <li><b>A cycle profiler with raster budgets.</b> It reports routines by self and inclusive cycles, raster lines per frame (average and worst), and a frame map picture. It also writes folded stacks for flame graphs. Test checks like <code>expect time irq max &lt; 10 lines</code> turn a budget into a failing build.</li>
+  <li><b>C64 programs under CI.</b> <code>vera64 test</code> runs <code>.v64t</code> scripts deterministically at full speed. They check text, memory, registers, golden PNGs and WAVs, C variables and the drive, and the results come out as JUnit XML.</li>
+  <li><b>Retry points, in memory and on disk.</b> <code>snapshot_save</code> / <code>snapshot_load</code> keep named states in the process or write <code>.v64s</code> files. <code>snapshot_prg</code> turns any moment into an ordinary PRG that carries on from there on a real C64.</li>
+  <li><b>Drive telemetry in the same conversation.</b> <code>drive_log</code> (motor, head steps, ATN), <code>drive_break_add</code>, <code>drive_mem</code>, <code>drive_disasm</code>. The drive, 1541 or 1581, is a first-class object of the same interface, not a separate monitor context.</li>
+  <li><b>Embeddable, and it runs in a browser.</b> The core is a Rust library crate, and the CLI, GUI, MCP server and web page are all clients of it. The same code compiles to WebAssembly: the whole machine in about 690 KB, behind a small C ABI, with no wasm-bindgen and no JavaScript build step.</li>
+  <li><b>A debugger you can look at while an agent drives it.</b> The GUI's F11 panel shows the machine, and <code>--mcp</code> serves that same running machine over HTTP, so a script and a person share one C64.</li>
+</ul>
+<p class="note">What VICE still has that VERA64 does not: the rarer cartridge types (MMC Replay, IDE64 …) and the Retro Replay's flash mode and clock port, RAM expansions other than the REU and
+GeoRAM, the 1571 and the other drive models, a second drive, <code>.p64</code> images and the VSP bug.
+VERA64 is a development tool for the machines and media C64 games ship on, not a replacement for the whole VICE feature set.</p>
+
+<h2>Ways in</h2>
+<table>
+<tr><th>Face</th><th>What it is</th><th>How you start it</th></tr>
+<tr><td class="k">CLI</td><td><code>boot</code>, <code>serve</code>, <code>mcp</code>, <code>test</code>, <code>ctl</code>, <code>pack</code>, <code>testprog</code>, <code>trace</code>, <code>lorenz</code>, <code>convert</code>, <code>sidtest</code></td><td><code>target/release/vera64</code> (no arguments prints the usage)</td></tr>
+<tr><td class="k">Debug server</td><td>JSON lines over TCP: every command in the tables below</td><td><code>vera64 serve --port 6510</code></td></tr>
+<tr><td class="k">MCP server</td><td>61 Model Context Protocol tools over stdio or Streamable HTTP</td><td><code>vera64 mcp …</code></td></tr>
+<tr><td class="k">Test runner</td><td><code>.v64t</code> scripts, in parallel, with JUnit XML</td><td><code>vera64 test tests/scripts</code></td></tr>
+<tr><td class="k">GUI</td><td>the machine in a window, with sound, keyboard, joystick, disk/tape/PRG/CRT autostart, snapshots, the F11 debugger panel with source view and C variables, and an optional MCP endpoint</td><td><code>vera64-gui [--dbg game.dbg] [--mcp 127.0.0.1:6464]</code></td></tr>
+<tr><td class="k">Web app</td><td>the same core built to WebAssembly, plus a one-page front end</td><td>serve <code>web/www/</code> and open the page</td></tr>
+</table>
+
+<h2>Quick start</h2>
+<pre>cd vera64
+
+# no ROM files needed. Two that can be added in a folder called roms (VICE ships the same ones):
+roms/dos1581-318045-02.bin               # the 1581's ROM, for .d81 disks: used by itself
+roms/dos1541-325302-01_901229-05.bin     # Commodore's 1541 DOS, for fast loaders: used when you select it
+
+# boot to READY. and save a screenshot
+./target/release/vera64 boot --frames 150 --png ready.png
+
+# JSON debug server on 127.0.0.1:6510
+./target/release/vera64 serve --port 6510
+
+# MCP server on stdio (the usual way an agent attaches)
+./target/release/vera64 mcp
+
+# the test scripts
+./target/release/vera64 test tests/scripts</pre>
+<p class="note">Build: <code>cargo build --release -p vera64-dbg -p vera64-core</code>. The whole workspace also builds the GUI, which
+needs <code>libasound2-dev</code> on Linux. The release binary is about 22 MB with debug symbols.</p>
+
+<h2>The built-in ROMs <span class="new">NEW</span></h2>
+<p>VERA64 starts with no files at all: its default BASIC, KERNAL and character set are <b>Open ROMs</b>, compiled into the CLI, the GUI and the web page. The boot screen says <code>VERA LABS SYSTEM 64</code> and <code>ALL YOUR BYTES ARE BELONG TO US</code>. The source is part of VERA64, under <code>open-roms/</code>; <code>tools/build_roms.sh</code> rebuilds the ROMs from it.</p>
+<table class="keep">
+<tr><th>Start with</th><th>BASIC, KERNAL, characters</th><th>1541 DOS</th><th>1581 DOS</th></tr>
+<tr><td>nothing</td><td>built in</td><td>built in</td><td>from the <code>roms</code> folder</td></tr>
+<tr><td><code>--roms open</code></td><td>built in</td><td>built in</td><td>none</td></tr>
+<tr><td><code>--roms open:DIR</code></td><td>built in</td><td>from DIR</td><td>from DIR</td></tr>
+<tr><td><code>--roms DIR</code>, or <code>$VERA64_ROMS</code></td><td>from DIR</td><td>from DIR</td><td>from DIR</td></tr>
+</table>
+<p><b>The built-in ROMs win unless you select others.</b> <span class="new">NEW</span> Files in the <code>roms</code> folder (in the working directory, or by the program) are only choices, except the 1581's, which has no built-in one. Select by naming a folder as above, with <code>roms</code> as below, or in the GUI under Machine → ROMs…, which remembers it. A folder without a <code>dos1541*</code> file leaves the built-in DOS.</p>
+<pre>{"cmd":"roms"}                                         # what is in use, and the choices for each chip
+{"cmd":"roms","dos1541":"folder"}                      # Commodore's 1541 DOS, from the roms folder
+{"cmd":"roms","kernal":"folder"}                       # the folder's KERNAL; the BASIC follows it
+{"cmd":"roms","kernal":"/path/to/kernal.bin"}          # a file
+{"cmd":"roms","kernal":"open","dos1541":"open"}        # the built-in ones
+{"cmd":"roms","dos1541":"default"}                     # what it started with</pre>
+<ul>
+  <li><b>A pair.</b> BASIC doesn't fit in its 8 KB and goes on in the KERNAL's chip, so the two must come from the same set. Change one and VERA64 changes the other, and the reply's <code>note</code> says so.</li>
+  <li><b>What BASIC is.</b> The complete BASIC V2, made from Microsoft's own 6502 source (MIT license) with new C64 parts. Compared with Commodore's as a black box: BASIC sessions, random expressions, disk files, STOP, vectors and chained programs (<code>tests/openroms/</code>). Documented routines are at their documented addresses.</li>
+  <li><b>What differs.</b> No SAVE, VERIFY or data files on tape, and no RS-232. LOAD shows the addresses. The screen starts white on blue with a blue border. A program that jumps into undocumented places of Commodore's KERNAL can fail: Airwolf 2's tape loader does. Ghostbusters' tape isn't found (its leader is unusually short). Use Commodore's ROMs for those.</li>
+  <li><b>What the 1541's DOS is.</b> Pascual Candel Palaz&oacute;n's clean-room DOS (MIT license), finished here: relative files, directories of any size, patterns, <code>LOAD"*"</code>. Files, commands, direct access and formatting work like the original, and disks mostly come out byte for byte the same. Source and changes: <code>dos1541/VERA64.md</code>.</li>
+  <li><b>What the DOS can't do.</b> Fast loaders and copy protection that use the inside of Commodore's DOS: Krill's loader, for one, needs Commodore's: select it with <code>{"cmd":"roms","dos1541":"folder"}</code>. Only one <code>#</code> channel at a time, and not next to a file being written; one file written at a time; no COPY of relative files. The start-up message is <code>73,PASCUAL DOS 1541</code>.</li>
+  <li><b>Snapshots.</b> A <code>.v64s</code> file taken with other ROMs that are at hand switches to them when it is loaded. A runnable PRG taken on the built-in ROMs carries on only where the same ROMs are, if the program was in the KERNAL or BASIC at that moment or returns there; the reply warns. To hand one out, take it on Commodore's ROMs.</li>
+  <li><b>Checks against VICE</b> (<code>trace</code>, <code>testprog</code>, <code>lorenz</code>) need the ROMs VICE uses: give <code>--roms DIR</code>.</li>
+</ul>
+<p class="hw"><b>On real hardware:</b> The same two files (<code>core/roms/basic_c64.rom</code> and <code>kernal_c64.rom</code>) are meant for a real C64, always as a pair, and <code>dos1541_pascual.rom</code> for a real 1541; so far they have run only in emulators. An Ultimate 64 loads them from its menu. Older boards take two EPROMs, U3 (BASIC) and U4 (KERNAL), with 2364 adapters; the short C64C board has one 16 KB chip with BASIC first, then KERNAL. The 1541's DOS is 16 KB: one 27128-type EPROM in a 1541-II, or its two halves in 2364 adapters in an older 1541. What you build runs on Commodore's ROMs for almost everyone, so test there too before a release.</p>
+
+<h2>ctl: one command from the shell <span class="new">NEW</span></h2>
+<p>Over SSH, <code>vera64 ctl</code> is the shortest way to drive a running VERA64: one command per call, a plain-text answer (or <code>--json</code>). It talks to <code>vera64 serve</code> on 127.0.0.1:6510 by default, or with <code>--mcp</code> to the MCP endpoint of <code>vera64 mcp --http</code> or the GUI's <code>--mcp</code> (127.0.0.1:6464), so the same commands work headless and on the machine someone is watching.</p>
+<pre>vera64 ctl wait READY.               # run until the text is on the screen
+vera64 ctl type 'LOAD"*",8,1\r'      # \r RETURN, \xNN PETSCII; run to let it type
+vera64 ctl run 5s                    # N frames, Nc cycles, Ns seconds
+vera64 ctl screen                    # the text screen
+vera64 ctl peek $0801 32             # hex dump;  poke ADDR BYTE... (--io for chip registers)
+vera64 ctl break $0810 ; vera64 ctl run 10s ; vera64 ctl step 3 ; vera64 ctl regs ; vera64 ctl dis
+vera64 ctl --mcp shot /tmp/now.png   # the GUI's machine
+vera64 ctl call vic                  # any command or MCP tool: call NAME key=value ...
+vera64 ctl batch steps.txt           # one command a line, one connection</pre>
+<p>Defaults come from <code>$VERA64_PORT</code>, <code>$VERA64_MCP</code> (HOST:PORT) and <code>$VERA64_TOKEN</code>, which keeps two instances apart (e.g. 6510/6464 and 6610/6564). <code>vera64 ctl help</code> lists every command.</p>
+<p class="hw"><b>On real hardware:</b> nothing like it on a stock C64. An Ultimate 64 / Ultimate II+ with current firmware has a network API that can start programs, pause the machine and read or write memory; breakpoints, stepping and registers are only in its own on-device monitor (on the Ultimate II+ just for code in RAM), not in that API.</p>
+
+<h2>The debug server (JSON lines)</h2>
+<p>The server listens on TCP 127.0.0.1 and takes one JSON object per line, answering with one per line. Every reply carries <code>"ok": true</code> or
+<code>"ok": false, "error": "…"</code>. Addresses may be numbers, hex strings (<code>"$d020"</code>, <code>"0xd020"</code>), symbol
+names after a <code>symbols</code> load, or <code>"file.c:120"</code> after a <code>debuginfo</code> load.</p>
+<pre>{"cmd":"run","frames":120}                          boot to READY.
+{"cmd":"paste","text":"LOAD\"*\",8,1\r"}            fast text via the KERNAL keyboard buffer
+{"cmd":"type","text":"RUN\r"}                        real key presses, frame-timed
+{"cmd":"keys","keys":["STOP","RESTORE"],"frames":3}
+{"cmd":"break_add","pc":"game_loop","cond":"mem[$d012]>$f0"}
+{"cmd":"debuginfo","path":"game.dbg"}               cc65 or KickAssembler debug info
+{"cmd":"break_add","pc":"game.c:120"}
+{"cmd":"locals"}                                    the C function's variables, typed
+{"cmd":"snapshot_save","name":"before_fight","path":"fight.v64s"}</pre>
+
+<table>
+<tr><th>Command</th><th>What it does</th></tr>
+<tr><td><code>regs</code> · <code>set_regs</code></td><td>PC, A, X, Y, SP, P, clk, raster, frame, IRQ/NMI state and the source line; set any register</td></tr>
+<tr><td><code>step</code> · <code>run</code></td><td>n instructions; run to a limit (<code>cycles</code> / <code>frames</code> / <code>steps</code> / <code>until</code> PC), a breakpoint or a watchpoint</td></tr>
+<tr><td><code>break_add</code> · <code>break_list</code> · <code>break_del</code> · <code>break_clear</code></td><td>a breakpoint before the instruction at <code>pc</code>, with an optional <code>cond</code> expression, log and capture</td></tr>
+<tr><td><code>watch_add</code> · <code>watch_clear</code> · <code>log</code></td><td>watch a memory range for reads/writes; drain logged hits</td></tr>
+<tr><td><code>mem</code> · <code>mem_write</code> · <code>disasm</code></td><td>hex reads without side effects (<code>bank:"ram"</code> for RAM under ROM), writes, disassembly with symbol names and source lines</td></tr>
+<tr><td><code>debuginfo</code> · <code>where</code> · <code>source</code> <span class="new">NEW</span></td><td>load debug info; where an address is in the source (C and assembler line, function, segment, locals); source lines around the PC</td></tr>
+<tr><td><code>step_line</code> · <code>finish</code> <span class="new">NEW</span></td><td>run to the next source line, into calls or with <code>over:true</code> over them; run until the current function returns</td></tr>
+<tr><td><code>locals</code> · <code>var</code> · <code>backtrace</code> <span class="new">NEW</span></td><td>the C function's parameters and locals with types and values (<code>frame</code> 1, 2, … for callers); one variable by name; the C call stack</td></tr>
+<tr><td><code>profile</code> · <code>profile_report</code> · <code>profile_map</code> <span class="new">NEW</span></td><td>start or stop the cycle profiler; routines, lines and interrupt time; the last whole frame as a picture</td></tr>
+<tr><td><code>screen_text</code> · <code>screenshot</code></td><td>the text screen decoded to ASCII; a PNG of the current frame (384×272 PAL, 384×247 NTSC; Pepto palette)</td></tr>
+<tr><td><code>type</code> · <code>paste</code> · <code>keys</code></td><td>keyboard input: real frame-timed presses, KERNAL buffer paste, held keys and joystick</td></tr>
+<tr><td><code>snapshot_save</code> · <code>snapshot_load</code> · <code>snapshot_list</code> · <code>snapshot_prg</code></td><td>the whole machine, in memory under a name and/or to a <code>.v64s</code> file; a runnable PRG of this moment</td></tr>
+<tr><td><code>load_prg</code> · <code>symbols</code> · <code>trace</code></td><td>load a PRG into RAM; load cc65/VICE labels; the instruction ring buffer</td></tr>
+<tr><td><code>cart</code> <span class="new">NEW</span></td><td>attach a <code>.crt</code> (and reset), detach, save it back with its flash, <code>freeze:true</code> (a freezer's button); its type, mode, banks, flash, what the VIC-II sees, the freezer's state</td></tr>
+<tr><td><code>reu</code> <span class="new">NEW</span></td><td>plug in a RAM Expansion Unit (<code>size</code> in KB), detach, save/load its RAM; the REC registers, addresses, length, status</td></tr>
+<tr><td><code>georam</code> <span class="new">NEW</span></td><td>plug in a GeoRAM (<code>size</code> in KB), detach, save/load its RAM; the page and block registers</td></tr>
+<tr><td><code>port</code> · <code>userport</code> <span class="new">NEW</span></td><td>a mouse or paddles in control port 1 or 2: move, buttons, positions; a sampler on the user port</td></tr>
+<tr><td><code>tape</code> <span class="new">NEW</span></td><td>the datasette: insert, autostart, the five keys, seek, a blank tape, save what was recorded; motor, position, counter</td></tr>
+<tr><td><code>roms</code> <span class="new">NEW</span></td><td>the ROMs in use, the built-in ones and the files in the ROM folder; pick another and power-cycle with it</td></tr>
+<tr><td><code>pack</code> <span class="new">NEW</span></td><td>convert audio, video and pictures for the C64, and load the result</td></tr>
+<tr><td><code>vic</code> · <code>sprites</code> · <code>cia</code> · <code>sid</code> · <code>audio</code></td><td>chip state (the VIC reply names the model, cycles per line, lines, clock and frame rate); SID registers and voices, a second SID; record/save a 48 kHz WAV, and feed a WAV into the SID's EXT IN pin</td></tr>
+<tr><td><code>drive</code> · <code>drive_mem</code> · <code>drive_disasm</code> · <code>drive_break_*</code> · <code>drive_log</code></td><td>the drive on device 8, a 1541 or a 1581: enable/attach/save/detach an image, pick the <code>type</code>, drive memory and code, drive breakpoints, event log (motor, head steps, ATN)</td></tr>
+<tr><td><code>reset</code> · <code>quit</code></td><td>power cycle or reset, with <code>model</code> <code>c64c</code> / <code>c64</code> / <code>ntsc</code> / <code>newntsc</code> / <code>oldntsc</code> / <code>drean</code> (<code>keep_drive:true</code> leaves the drive and its disk plugged in); stop the server</td></tr>
+</table>
+
+<h2>The MCP server</h2>
+<p><code>vera64 mcp</code> runs one machine and serves the same debugger as Model Context Protocol tools:
+<b>61 tools</b>, one for every debugging command above except <code>quit</code>, with the same arguments, plus three made for agents.
+Tool errors come back as MCP errors with the reason, so the caller can correct itself.</p>
+<pre>vera64 mcp [--roms DIR | --roms open:DIR] [--d64 game.d64] [--model c64c|c64|ntsc|newntsc|oldntsc|drean]   # stdio
+vera64 mcp --http 127.0.0.1:6464                                                   # Streamable HTTP at /mcp
+vera64 mcp --http 0.0.0.0:6464 --token SECRET                                      # on the LAN, bearer token</pre>
+<p>Client configuration, in the usual <code>mcpServers</code> form that most clients take:</p>
+<pre>{
+  "mcpServers": {
+    "vera64": {
+      "command": "/path/to/vera64/target/release/vera64",
+      "args": ["mcp"]
+    }
+  }
+}</pre>
+<p class="note">This runs on the built-in ROMs. For Commodore's, add <code>"--roms", "/path/to/roms"</code>; for only the drives' DOS from that folder, <code>"--roms", "open:/path/to/roms"</code>.</p>
+<p class="note">Over a network, use the HTTP form (<code>"url": "http://host:6464/mcp"</code> with an <code>Authorization: Bearer SECRET</code> header) or run the stdio
+server through SSH. The HTTP transport answers POSTs with plain JSON (no SSE stream) and refuses requests whose Origin is not a local page
+(a DNS-rebinding guard). It checks the token when one is set, so keep it on 127.0.0.1 unless you set a token.</p>
+
+<table class="keep">
+<tr><th>Tool group</th><th>Tools</th></tr>
+<tr><td class="k">Agent tools</td><td><code>load_disk</code> <code>frame</code> <code>run_until_text</code> (see below)</td></tr>
+<tr><td class="k">Run &amp; registers</td><td><code>regs</code> <code>set_regs</code> <code>step</code> <code>run</code> <code>reset</code></td></tr>
+<tr><td class="k">Breakpoints &amp; watches</td><td><code>break_add</code> <code>break_list</code> <code>break_del</code> <code>break_clear</code> <code>watch_add</code> <code>watch_clear</code> <code>log</code> <code>trace</code></td></tr>
+<tr><td class="k">Memory &amp; programs</td><td><code>mem</code> <code>mem_write</code> <code>disasm</code> <code>load_prg</code> <code>symbols</code></td></tr>
+<tr><td class="k">Source &amp; C <span class="new">NEW</span></td><td><code>debuginfo</code> <code>where</code> <code>source</code> <code>step_line</code> <code>finish</code> <code>locals</code> <code>var</code> <code>backtrace</code></td></tr>
+<tr><td class="k">Profiler <span class="new">NEW</span></td><td><code>profile</code> <code>profile_report</code> <code>profile_map</code> (the picture comes back as an image)</td></tr>
+<tr><td class="k">Screen &amp; input</td><td><code>screen_text</code> <code>screenshot</code> <code>type</code> <code>paste</code> <code>keys</code></td></tr>
+<tr><td class="k">Snapshots</td><td><code>snapshot_save</code> <code>snapshot_load</code> <code>snapshot_list</code> <code>snapshot_prg</code></td></tr>
+<tr><td class="k">Cartridge, RAM, ports <span class="new">NEW</span></td><td><code>cart</code> <code>reu</code> <code>georam</code> <code>port</code> <code>userport</code></td></tr>
+<tr><td class="k">Chips &amp; sound</td><td><code>vic</code> <code>sprites</code> <code>cia</code> <code>sid</code> <code>audio</code></td></tr>
+<tr><td class="k">Tape, ROMs, converters <span class="new">NEW</span></td><td><code>tape</code> <code>roms</code> <code>pack</code></td></tr>
+<tr><td class="k">Disk / drive</td><td><code>drive</code> <code>drive_mem</code> <code>drive_disasm</code> <code>drive_break_add</code> <code>drive_break_del</code> <code>drive_break_list</code> <code>drive_log</code></td></tr>
+</table>
+
+<h3>The three agent tools</h3>
+<table>
+<tr><th>Tool</th><th>What it does</th></tr>
+<tr><td><code>load_disk</code></td><td>reset, insert a <code>.d64</code> / <code>.g64</code> / <code>.d81</code>, wait for <code>READY.</code>, type <code>LOAD"*",8,1</code> (or <code>file</code>), wait for the load, <code>RUN</code></td></tr>
+<tr><td><code>frame</code></td><td>the current frame as an image (PNG, 1–4× scale) plus the decoded text screen and the registers: the way to see games with their own fonts or bitmaps</td></tr>
+<tr><td><code>run_until_text</code></td><td>run until the text screen shows a string (case-insensitive) or <code>max_frames</code> pass</td></tr>
+</table>
+
+<h3>Driving it well: habits that save time</h3>
+<ul>
+  <li><b>Look, then act.</b> <code>frame</code> is the eye: image, screen text and registers in one call. On text screens,
+    <code>screen_text</code> is enough.</li>
+  <li><b>Wait for text, not frames.</b> <code>run_until_text</code> beats guessing a frame count. After a screen change, wait for the new text before pressing the next key.</li>
+  <li><b>Keys get swallowed while something loads.</b> Cards, overlays and menus are read from the disk, and a key pressed in that window is lost. Wait for the expected prompt first, then press. If nothing happens, retry the press once or twice.</li>
+  <li><b><code>type</code> vs <code>paste</code>.</b> <code>type</code> makes real key presses, frame-timed, so it works when a game scans the keyboard matrix itself. <code>paste</code> is instant but goes through the KERNAL keyboard buffer, so use it only where the KERNAL is reading keys.</li>
+  <li><b>Snapshots are free retries.</b> <code>snapshot_save</code> before a fight or a choice; <code>snapshot_load</code> puts the whole machine back. Add <code>path:</code> to keep the state after the session ends.</li>
+  <li><b>Think in source lines.</b> With <code>debuginfo</code> loaded, every <code>regs</code> reply (and so every <code>run</code>, <code>step</code> and <code>frame</code>) says <code>"src":"game.c:120 (main)"</code>. <code>locals</code> is usually faster than reading the C stack by hand.</li>
+  <li><b>Breakpoints with conditions.</b> <code>{"cmd":"break_add","pc":"game_loop","cond":"mem[$d012]&gt;$f0"}</code>. The terms are <code>a x y sp p pc raster cycle clk mem[addr]</code>. Load labels first with <code>symbols</code> (cc65 <code>ld65 -Ln</code> or VICE label files) or <code>debuginfo</code>.</li>
+  <li><b>Disk writes.</b> <code>drive</code> with <code>save:</code> writes the image back with anything the drive wrote, and <code>attach:</code> swaps a disk (a <code>.d81</code> turns device 8 into a 1581, a <code>.d64</code> back into a 1541). A 1581 keeps a track in its RAM and writes it back a moment later: wait for <code>motor</code> and <code>led</code> to go off before saving. The reply reports the track, motor, LED, IEC lines and the drive's chips.</li>
+</ul>
+
+<h2>The 1581 (.d81) <span class="new">NEW</span></h2>
+<p>Device 8 can now be a Commodore 1581, the 3.5" drive: 3,160 blocks free on an 800 KB <code>.d81</code>. It is the whole drive (6502 at 2 MHz, 8 KB RAM, its CIA and WD1772 controller, MFM tracks), so formatting, partitions and code uploaded to the drive run as they do on the real one. Put a <code>.d81</code> in and the drive follows; put a <code>.d64</code> in and it is a 1541 again.</p>
+<pre>{"cmd":"drive","attach":"tools.d81"}            # device 8 becomes a 1581
+{"cmd":"drive","type":"1581"}                   # an empty 1581, switched on
+{"cmd":"drive"}                                 # track, side, motor, led, disk_change, cia, wd1772
+{"cmd":"drive_mem","addr":"$6000","len":4}      # WD1772; CIA $4000, RAM $0000-1FFF, ROM $8000-FFFF
+c1541 -format "tools,81" d81 tools.d81 -write game.prg game   # make one with VICE's c1541</pre>
+<p><code>drive_log</code> names each controller command (<code>ReadSector track 39 sector 1 side 0</code>), and drive breakpoints and disassembly work as on the 1541. In the GUI: Machine → Drive 8, and File → Insert disk. The DOS ROM is <code>dos1581-318045-02.bin</code> in the ROM folder.</p>
+<p class="hw"><b>On real hardware:</b> A <code>.d81</code> needs a 1581 (or a homemade replica) and a 3.5" double-density disk, or an Ultimate II+ / Ultimate 64 (firmware 3.10 or later), or a Pi1541. A program that runs its own code in the drive needs a loader that supports the 1581. Krill's does, tried with a game: with its files copied to a <code>.d81</code> it boots in step with VICE (800 of 800 checkpoints) and starts a new game in VERA64. Saving a game to a <code>.d81</code> hasn't been tried.</p>
+
+<h2>Source-level debugging and C variables <span class="new">NEW</span></h2>
+<pre>cl65 -t c64 -g -Wl --dbgfile,game.dbg -o game.prg game.c border.s   # cc65: -g for C lines
+java -jar KickAss.jar -debugdump game.asm                           # KickAssembler: game.dbg</pre>
+<pre>{"cmd":"debuginfo","path":"game.dbg"}
+{"cmd":"break_add","pc":"game.c:120"}        # any address argument takes file:line
+{"cmd":"where"}                              # game.c:120 "draw_title();", function main, its locals
+{"cmd":"step_line"}  {"cmd":"step_line","over":true}  {"cmd":"finish"}
+{"cmd":"locals","frame":1}                   # the caller's variables
+{"cmd":"var","name":"score"}                 # this call, then the callers, then globals
+{"cmd":"backtrace"}                          # the C call stack, innermost first</pre>
+<ul>
+  <li><b>Formats.</b> cc65's <code>ld65 --dbgfile</code> (C lines with <code>-g</code>, assembler lines always) and KickAssembler's <code>-debugdump</code> (its <code>.break</code> lines become breakpoints). The format is told from the content.</li>
+  <li><b>file:line</b> works wherever an address is taken. A line with no code moves to the next line that has some.</li>
+  <li><b>Overlays.</b> When segments share an address (cc65 overlays at $8000), the one whose bytes are in memory now is the one reported, so <code>where</code>, stepping and <code>file:line</code> follow the loaded overlay.</li>
+  <li><b>C variables.</b> cc65's debug info names parameters and locals with their C-stack offsets but has no types (cc65 2.19 writes <code>type=0</code>), so types are read from the C source, typedefs included. Values are shown by type: <code>char</code> with its letter, signed and unsigned ints, <code>long</code>, pointers (a <code>char *</code> with its text), and arrays (char arrays as PETSCII strings). Frames are found by watching calls, so every active call, recursion included, has its own variables. Tail calls and variadic functions are handled. <span class="new">NEW</span> <b>Structs</b>: members, nested structs, unions, arrays of structs, enums (<code>GREEN (3)</code>), bit-fields and function pointers, with types, tags and <code>#define</code> sizes from the program's headers, laid out as cc65 does (checked against cc65's own <code>sizeof</code>). <code>var</code> takes C paths: <code>{"cmd":"var","name":"p-&gt;next-&gt;st.hp"}</code>, <code>list[2].name</code>, <code>(*p).st.x</code>. <b>Local <code>static</code>s</b> show too (cc65 leaves them out of its debug info; VERA64 finds their labels). <b>Not yet:</b> floats, ca65 macro lines, and other compilers' formats.</li>
+</ul>
+<p class="note">Checked on a cc65 game of 21,000 source lines with four overlays, and with the test programs in <code>tests/scripts/data</code>.</p>
+
+<h2>The profiler <span class="new">NEW</span></h2>
+<pre>{"cmd":"profile","on":true}                     # start (clears); costs about 5 % speed
+{"cmd":"run","frames":250}
+{"cmd":"profile_report","top":20}               # routines by self / inclusive cycles, lines per frame
+{"cmd":"profile_map","path":"frame.png"}        # the last whole frame, coloured by routine
+{"cmd":"profile_report","folded":"x.folded"}    # folded stacks for flamegraph.pl / speedscope</pre>
+<p>Every instruction's cycles, DMA stalls included, are charged to its address, to the running routine (a shadow call
+stack that follows JSR, interrupts and the stack pointer), and to the beam position. Names come from the debug info, then
+labels, then <code>KERNAL $xxxx</code>. The report gives raster lines per frame (average and worst), interrupt time per frame,
+and the hottest source lines and instructions. On one cc65 game's title screen it showed 92 % of the time in the keyboard scan,
+40 % of it in cc65's <code>shlaxy</code> called from <code>1u &lt;&lt; c</code>.</p>
+
+<h2>Test scripts <span class="new">NEW</span></h2>
+<pre># tests/scripts/basic.v64t
+name "BASIC program"
+wait "READY."
+type "10 FOR I=1 TO 5:PRINT I*I;:NEXT\r"
+type "RUN\r"
+wait "25" timeout 10s
+expect text " 1  4  9  16  25"
+expect mem $0801 18 08 0a 00 81</pre>
+<p><code>vera64 test [--roms DIR] tests/scripts [-j N] [--junit junit.xml] [--out test-out] [--update]</code>. Each script gets a fresh
+machine and runs at full speed. The machine is deterministic, so a script gives the same frames and samples every run.
+Steps cover disks with autostart, cartridges, PRGs, typing, keys, the joystick, waiting for text, breakpoints and source stepping,
+snapshots, tapes, the RAM expansions, mouse and paddles, and the profiler. Checks cover text, memory, registers, colours, golden PNGs and WAVs (a diff picture when a screen check fails),
+C variables and the backtrace, raster budgets (<code>expect time irq max &lt; 10 lines</code>), the drive, and the cartridge's flash.
+<code>roms open</code> in a script runs it on the built-in ROMs whatever <code>--roms</code> says; <code>require rom commodore</code>, <code>require rom commodore-dos</code> and <code>require rom dos1581</code> skip it where those are missing. The exit status is 0 when everything passes, 1 when a script fails or can't be run, 2 for an unknown option. <code>tools/ci/github-actions.yml</code> is a CI job for a game repository.</p>
+
+<h2>Snapshots and runnable PRGs <span class="new">NEW</span></h2>
+<ul>
+  <li><b><code>.v64s</code> files</b> hold everything: CPU, RAM, colour RAM, VIC-II, both CIAs, reSID's whole state, the drive (1541 or 1581) with its CPU, chips, head and the disk as written, and the cartridge with its banks, RAM and flash. A snapshot taken mid-load (Krill's loader, drive busy) and loaded into a fresh VERA64 gives the same frames, registers and samples. Files are compressed: 3 KB at <code>READY.</code>, 70–170 KB for a game with its disk. The ROMs are stored as checksums only, and the model travels with the snapshot. A new VERA64 version can change the format: stages 30 to 33 load each other's files, not older ones.</li>
+  <li><b>Runnable PRGs</b> (<code>snapshot_prg</code>) work like a freezer's "save to disk", but the result is an ordinary PRG. LOAD and RUN it on a real C64, in VICE or in VERA64, and the program carries on, given the ROMs it was taken with (checked in VICE with two games). A PRG can't bring back the drive, a cartridge, the SID's envelope phases, or the exact raster position; the reply says what was left behind.</li>
+</ul>
+
+<p class="hw"><b>On real hardware:</b> Snapshots and rewind are emulator-only. A runnable PRG made from a snapshot runs on a real C64 from any disk or SD device, but it restores the C64 only (not the drive, the REU or a cartridge), and a freezer cartridge such as an Action Replay is the closest hardware has to taking one.</p>
+
+<h2>Cartridges <span class="new">NEW</span></h2>
+<pre>{"cmd":"cart","attach":"game.crt"}     # insert and reset
+{"cmd":"cart"}                         # type, mode (8K / 16K / Ultimax / off), banks, flash state
+{"cmd":"cart","save":"game.crt"}       # write it back, with what was written to its flash</pre>
+<p>Supported types: Normal 8K / 16K / Ultimax, Ocean, Magic Desk, <b>EasyFlash</b>, Simons' BASIC, Fun Play, Super Games, Epyx FastLoad,
+C64 Game System, Dinamic. The PLA has VICE's full 32-entry map, and in Ultimax mode the VIC-II fetches from ROMH. EasyFlash has two AM29F040B chips ported from VICE's
+<code>flash040core</code>: unlock sequences, autoselect, byte programming with the error status, and sector erase (about a second per 64 KB, with
+DQ6/DQ3 status while it runs, and VICE's exact timing). Like VICE, a cartridge carrying EAPI gets VICE's AM29F040 driver in its place.
+A game that saves to its EasyFlash keeps the save across <code>cart save</code> and re-attach.</p>
+<p><b>Freezers</b>: Action Replay 4.2/5/6, Atomic / Nordic Power, Retro / Nordic Replay and The Final Cartridge III (and III+), plus Pagefox, ported
+from VICE with their RAM, their register quirks (the AR's R/W-blind $DE00, the RR's write-once $DE01 and its frozen state, the Nordic modes with RAM
+at $A000) and what the VIC-II sees apart from the CPU. <code>{"cmd":"cart","freeze":true}</code> presses the button: the cartridge pulls NMI and 3 cycles
+later maps itself in, so the CPU takes the NMI vector from its ROM and the freezer menu comes up. VICE presses at a random moment within a frame;
+VERA64 presses <code>delay</code> cycles from now (default 1), so a freeze is repeatable. The Retro Replay's flash mode and clock port aren't done.</p>
+<p class="note">A Magic Desk cartridge has nowhere to save. Saving needs an EasyFlash build (EAPI), or a drive and the KERNAL's SAVE.</p>
+
+<p class="hw"><b>On real hardware:</b> Each type needs its real cartridge, or a board that emulates it: an EasyFlash 3, Kung Fu Flash or Ultimate II+ / Ultimate 64 covers most of these. On an Ultimate, a save to an EasyFlash has to be written back to a <code>.crt</code> from its menu, and Fun Play and Dinamic aren't supported. Freezers: the Ultimate runs Action Replay, Retro Replay, Atomic Power, Final Cartridge III and Pagefox; Kung Fu Flash runs Action Replay and Final Cartridge III; EasyFlash 3 runs Action Replay, Retro Replay and Nordic / Atomic Power.</p>
+
+<h2>NTSC and PAL-N <span class="new">NEW</span></h2>
+<table>
+<tr><th>Model</th><th>Chips</th><th>Timing</th></tr>
+<tr><td><code>c64c</code> (default) · <code>c64</code></td><td>8565 + 6526A + 8580 · 6569 + 6526 + 6581</td><td>PAL: 63 × 312, 985,248 Hz, 50.12 fps, 384×272</td></tr>
+<tr><td><code>ntsc</code> · <code>newntsc</code></td><td>6567R8 + 6526 + 6581 · 8562 + 6526A + 8580</td><td>65 × 263, 1,022,730 Hz, 59.83 fps, 384×247</td></tr>
+<tr><td><code>oldntsc</code></td><td>6567R56A + 6526 + 6581</td><td>64 × 262, 60.99 fps</td></tr>
+<tr><td><code>drean</code> (<code>paln</code>)</td><td>6572 + 6526 + 6581</td><td>PAL-N: 65 × 312, 1,023,440 Hz, 50.47 fps, 384×272</td></tr>
+</table>
+<p>The VIC-II's cycle tables are generated from VICE's <code>vicii-chip-model.c</code>, so all six chips run through the same cycle code. The SID's
+resampling, the drive's sync, TOD (60 Hz on NTSC) and the profiler follow the clock. A power cycle keeps the model. The Drean says PAL to the KERNAL ($02A6 = 1) but has 65 cycles a line: a good test for raster code that assumes 63.</p>
+
+<p class="hw"><b>On real hardware:</b> Needs an NTSC machine (a different VIC-II and clock crystal); a PAL C64 can't switch, though an Ultimate 64 can be set to either. PAL-N means a Drean C64 from Argentina. Programs whose timing is tuned for PAL won't run right on NTSC, and the reverse.</p>
+
+<h2>The REU <span class="new">NEW</span></h2>
+<pre>{"cmd":"reu","size":512}           # a 1750 (128 = 1700, 256 = 1764, 1024 ... 16384)
+{"cmd":"reu"}                      # registers, addresses, length, status, IRQ
+{"cmd":"reu","save":"ram.reu"}     # its RAM to a file ("load" reads one back)</pre>
+<p>VICE's REU: stash, fetch, swap and verify; autoload with its shadow registers; fixed addresses; the $FF00 trigger, including an RMW
+instruction's dummy write, whose real write is then lost; the 512 KB wrap-around (128 KB on the 1700); addresses past the fitted DRAM; the
+interrupts. The transfer runs on the C64's clock, one byte per cycle, the VIC-II clocked alongside. It waits when the VIC-II pulls BA, writes for
+the two cycles before AEC, and gets the cycle in which sprite 0's DMA switches on, exactly as x64sc does. Its DMA can't reach the CPU port at $00/$01.
+A power cycle keeps it plugged in. CLI <code>--reu KB</code>; test step <code>reu 512</code>; File → REU in the GUI; the REU menu in the web page.</p>
+
+<p class="hw"><b>On real hardware:</b> A 1700/1764/1750 REU (128/256/512 KB; about 2 MB with a modified 1750). Anything larger, up to 16 MB, and loading a <code>.reu</code> image at all, needs an Ultimate II+ / Ultimate 64 (or a Turbo Chameleon).</p>
+
+<h2>GeoRAM <span class="new">NEW</span></h2>
+<pre>{"cmd":"georam","size":512}        # KB: 64 ... 4096; the original is 512
+{"cmd":"georam","save":"g.bin"}    # its RAM to a file ("load" reads one back); {} for page, block, offset</pre>
+<p>Paged RAM without DMA: 256 bytes at $DE00-$DEFF; $DFFE picks the page (0-63), $DFFF the 16 KB block, both write-only. Copying is up to the CPU, so it's
+slower than a REU but simpler. The two share addresses: plugging one in takes the other out. CLI <code>--georam KB</code>; test step <code>georam 512</code>; File → GeoRAM.</p>
+<p class="hw"><b>On real hardware:</b> A GeoRAM (512 KB) or a clone such as the NeoRAM, or an Ultimate II+ / Ultimate 64 set to GeoRAM.</p>
+
+<h2>Mouse and paddles <span class="new">NEW</span></h2>
+<pre>{"cmd":"port","port":1,"device":"mouse"}     # a 1351 ("paddles", "none")
+{"cmd":"port","port":1,"move":[20,-8]}       # counts, two a pixel in most drivers; dy down
+{"cmd":"port","port":1,"left":true}          # hold a button; false lets go
+{"cmd":"port","port":2,"device":"paddles","x":100,"y":200}</pre>
+<p>Programs read them at $D419/$D41A (sampled every 512 cycles, CIA 1 PA6/7 picking the port), the buttons on the joystick lines. A long move goes in at most
+62 counts a frame, so run some frames before checking where the pointer got to; <code>pending</code> in the reply says what's left. Test steps
+<code>mouse 1 move 20 -8</code>, <code>mouse 1 left</code>, <code>paddles 2 100 200</code>. In the GUI: Machine → Control ports, then click the picture; Alt+M gives the mouse back.</p>
+<p class="hw"><b>On real hardware:</b> A 1351, or an adapter that makes a modern mouse act as one, in proportional mode. Commodore paddles; Atari ones work, but have about twice the resistance, so the value runs out about halfway round; real pots jitter by a count or so.</p>
+
+<h2>Stereo: a second SID <span class="new">NEW</span></h2>
+<pre>{"cmd":"sid","second":"$D420"}     # $D420-$D7E0 or $DE00-$DFE0 ("model" 6581/8580; "off")
+{"cmd":"sid","n":2}                # the second one's state</pre>
+<p>Recordings turn stereo, left the SID at $D400, right the second (<code>"mono":true</code> mixes them). Sample for sample the same as x64sc's. EXT IN feeds the
+first one only. Test steps <code>sid2 $d420</code>, <code>expect audio right nonsilent</code>; CLI <code>--sid2 d420</code>; Machine → Second SID.</p>
+<p class="hw"><b>On real hardware:</b> A stereo SID board or cartridge, set to the address the program uses ($D420, $D500 and $DE00 are common), or an Ultimate 64, which has two SIDs of its own. On a stock C64 $D420 is a mirror of $D400: writes meant for the second SID land in the first.</p>
+
+<h2>The datasette <span class="new">NEW</span></h2>
+<pre>{"cmd":"tape","autostart":"game.tap"}   # insert, PLAY, LOAD, RUN ("insert" alone just puts it in; a .t64's file goes into memory)
+{"cmd":"tape","key":"stop"}             # play, stop, rewind, forward, record
+{"cmd":"tape","new":"blank"}            # a blank tape: key record, then SAVE in BASIC (on Commodore's ROMs)
+{"cmd":"tape","save":"out.tap"}         # the tape, with what was recorded
+{"cmd":"tape"}                          # key, motor, sense, pos, counter_s, length_s, pulses</pre>
+<p>VICE's datasette, cycle for cycle: <code>.tap</code> versions 0, 1 and 2, the motor's 32,000-cycle start and stop delays, a pulse on CIA 1's FLAG line for
+every gap, the sense line on <code>$01</code> bit 4, VICE's tape wobble, long gaps, rewind and fast forward at the real speed, the keys popping up at the
+ends, and recording from the write line (<code>$01</code> bit 3). With Commodore's ROMs, a KERNAL LOAD (with PRESS PLAY, then STOP, REWIND, FAST FORWARD and PLAY again)
+matches VICE at every checkpoint, and VICE's own tape-writing test records a <code>.tap</code> byte-identical to VICE's.</p>
+<p>One habit from the real machine: the KERNAL turns the motor on by itself while a key is down, but not while its interlock (<code>$C0</code>) is set,
+which it is after a LOAD until the keys go up. So press <b>stop</b> before <b>rewind</b>; otherwise the motor stays off and the tape doesn't move.
+<code>tape seek N</code> jumps to byte N of the pulse data at once when you just want to get somewhere. CLI <code>trace --tape F --tape-play</code>
+(<code>--tape-at N:KEY</code>, <code>--save-tape F</code>); test steps <code>tape FILE [autostart]</code>, <code>tape play</code> …, <code>tape new</code>,
+<code>tape save F</code>; the Tape menu in the GUI; the tape buttons in the web page. <code>tools/prg2tap.py</code> writes a PRG as a KERNAL-format tape
+for tests.</p>
+
+<p>Commercial tapes load the same as in VICE through their own loaders: Ghostbusters, The Great Giana Sisters (Time Warp) and Airwolf 2 (Novaload) all match VICE at every checkpoint from power-on to the title screen, on Commodore's ROMs (<code>tools/tape_games.sh</code>; the tapes stay outside the repo). A loader that waits on SPACE through the keyboard matrix won't see typed text: press it with <code>keys</code>, or in scripts drive CIA 1 port B bit 4 low.</p>
+<p class="hw"><b>On real hardware:</b> A real datasette with the program on tape, a TAPuino, which plays and records <code>.tap</code> files, or an Ultimate 64 (an Ultimate II+ needs its tape adapter). A tapecart is different: it loads programs, not <code>.tap</code> recordings. Recording to a real tape needs a datasette.</p>
+
+<h2>Converters: media into the REU <span class="new">NEW</span></h2>
+<pre>{"cmd":"pack","kind":"audio","in":"take.wav","out":"take.reu","load":true}
+{"cmd":"pack","kind":"video","raw":"clip.raw","fps":24,"audio":"clip.wav","cap":265,"hyst":27,"out":"clip.reu","load":true}</pre>
+<p>The same packers as <code>vera64 pack audio|video</code> (byte-identical to the Python tools), now as the <code>pack</code> tool: the reply has the
+report lines, and <code>load:true</code> puts the image straight into the REU (a big enough one goes in), ready for the player. Test step
+<code>pack audio IN OUT load</code>; Tools → Convert media… in the GUI. Video is verified as it is written (every frame decoded back).</p>
+<p><b>Pictures</b> <span class="new">NEW</span>: PNG, BMP and PPM/PGM become C64 pictures:</p>
+<pre>{"cmd":"pack","kind":"art","images":["cave.png","gate.png"],"out":"art"}        # 128x80 cell art: arts.bin, art_off.bin, art/N.rec, art.h, previews
+{"cmd":"pack","kind":"plate","in":"plate.png","out":"plate.bin","preview":"p.png"} # 160x200 multicolour: bg + bitmap + screen + colour (10,001 B)
+{"cmd":"pack","kind":"screen","in":"plate.png","out":"load.prg","load":true}     # the $A000 loading screen PRG, loaded into RAM</pre>
+<p>Test steps <code>pack art DIR IMG...</code>, <code>pack plate IMG OUT</code>, <code>pack screen IMG OUT load</code>, and <code>expect file OUT same REF</code> to compare an output with a reference byte for byte. In the GUI: Tools → Convert media… → Plate, Loading screen or Cell art.</p>
+
+<p class="hw"><b>On real hardware:</b> The pictures are ordinary C64 data and show on any C64. The packed audio and video play only from an REU big enough to hold them, which in practice means an Ultimate II+ / Ultimate 64 with its REU set to 2-16 MB and the <code>.reu</code> image loaded from its menu.</p>
+
+<h2>User-port samplers <span class="new">NEW</span></h2>
+<pre>{"cmd":"audio","input":"take.wav"}          # the feed (the same one EXT IN hears)
+{"cmd":"userport","device":"sampler8"}     # VICE's 8-bit stereo sampler: $DD01 = the sample, silence $80
+{"cmd":"userport","device":"sampler4"}     # VICE's 4-bit sampler: PB4-7 while PA2 is low</pre>
+<p>The way real hardware samples into a C64: an ADC on the user port, read through CIA 2's port B. The 8-bit stereo sampler's PA3 picks the channel
+(both carry VERA64's mono feed). Test step <code>userport sampler8</code>; Machine → User port in the GUI. POT X reading the feed stays as a VERA64-only
+shortcut; the user port is what works the same on a real machine with a sampler plugged in.</p>
+
+<p class="hw"><b>On real hardware:</b> The real sampler board on the user port (an 8-bit stereo sampler built on ADC0820s, or a 4-bit sampler) with an audio source plugged into it.</p>
+
+<h2>Audio in: the SID's EXT IN pin <span class="new">NEW</span></h2>
+<p><code>{"cmd":"audio","input":"tone.wav","loop":true}</code> (MCP <code>audio</code>, GUI File → Audio in, CLI <code>--audio-in FILE</code>, test step <code>audioin FILE</code>)
+feeds a WAV into EXT IN. It accepts PCM 8/16/24/32-bit or float, at any rate, with channels mixed to 48 kHz mono. The signal goes through the filter
+(<code>$D417</code> bit 3) or straight out, looping or one-shot.</p>
+
+<p class="hw"><b>On real hardware:</b> No modification needed: AUDIO IN on the C64's audio/video socket (pin 5) goes to the SID's EXT IN (pin 26). Keep the level low, about 0.6 V at most, so turn a line output down. Some stereo-SID kits reuse that pin as the second SID's output. A playlist needs a computer or player as the source. The track-info mailbox at <code>$C900</code> is emulator-only: on hardware it would need a cartridge that writes C64 memory by DMA (an Ultimate with its own software).</p>
+
+<h2>The web app</h2>
+<p><code>web/</code> builds the same core to WebAssembly (<code>web/www/vera64.wasm</code>, about 690 KB; the page is 35 KB). It's the quickest
+way to hand someone a running C64: a demo, a bug report that boots, a link. The crate exports a small C ABI
+(<code>v64_init</code>, <code>v64_frame</code>, <code>v64_key</code>, <code>v64_joy</code>, <code>v64_attach</code>, <code>v64_model</code>, <code>v64_snapshot_*</code>, …), and the page calls it directly.</p>
+<pre>rustup target add wasm32-unknown-unknown
+sh web/build.sh                                   # -> web/www/vera64.wasm  (VERA64_BUILD_STD=1 if std can't be downloaded)
+cd web/www &amp;&amp; python3 -m http.server 8000         # then open http://localhost:8000</pre>
+<p>The page boots on the built-in ROMs. <b>ROMs…</b> takes Commodore's 1541 DOS for fast loaders, the 1581's for <code>.d81</code> disks, and Commodore's BASIC, KERNAL and CHARGEN if you want those instead. Files you add are used until you switch back to the built-in ones there; they stay in the browser's localStorage. Drop a <code>.d64</code>, <code>.g64</code>, <code>.d81</code>, <code>.prg</code>,
+<code>.crt</code>, <code>.tap</code>, <code>.t64</code> or <code>.v64s</code> on the screen (a tape is loaded with PLAY and <code>LOAD</code>; the tape bar has the five keys,
+a blank tape and Save tape). The buttons cover reset and power cycle, pause and warp, the joystick, mute, snapshots (in memory, as a file, or as a PRG),
+save disk, save or remove the cartridge, the freeze button, an REU, a screenshot, and the <b>model</b> button, which cycles through all six machines; the canvas follows PAL or NTSC. GeoRAM, mouse, paddles and a second SID have no controls on the page yet.
+The keys are the GUI's: Esc = RUN/STOP, PgUp = RESTORE, Alt = C=, F9 pause, F10 warp, F12 reset. Low-delay sound needs a secure context
+(HTTPS or localhost).</p>
+
+<h2>The GUI</h2>
+<pre>cargo build --release -p vera64-gui
+vera64-gui [--roms DIR] [--model c64c|c64|ntsc|newntsc|oldntsc|drean] [--dbg game.dbg] [--mcp 127.0.0.1:6464 [--token T]] [game.d64|.g64|.d81|.prg|.crt|.tap|.t64]</pre>
+<p>The GUI shows the machine in a window: the full frame with borders (PAL or NTSC pixel aspect), the SID through the default audio device, the keyboard map,
+cursor keys + Space as a joystick, and menus for disks, PRGs, tapes (the five datasette keys, a blank tape, save), the REU and GeoRAM (create, load and save an image), the drive type, mouse and paddles, a second SID, the user port, converters, ROMs (Machine → ROMs…: the built-in ones, the folder's, or any file; the <code>roms</code> tool does the same for you), an About box, cartridges, snapshot files and runnable PRGs, debug info, audio in, sound
+recording, model and reset. F11 opens the debugger panel: run, pause and step; registers; disassembly; breakpoints; memory; the drive; the SID; the
+Source view (click a line for a breakpoint) with Step line / Next line / Finish; the C variables view; and the Profiler section. With
+<code>--mcp</code> the running machine is served as MCP tools, so an agent and you share one C64, and the status bar shows when it is driving.</p>
+
+<h2>Real hardware: what you need <span class="new">NEW</span></h2>
+<p>VERA64 is a dev tool first: what you build in it is meant to run on a real C64. Some of what it does has no hardware equivalent, and some of it needs extra hardware. Check this before promising something will "work on a real C64".</p>
+<h3>Only in the emulator</h3>
+<ul>
+  <li><b>Inspecting with no side effects</b>: read/write watchpoints, conditional breakpoints, cycle stepping, and reading the VIC-II, SID, CIA and drive state. On hardware, reading some registers changes them (acknowledging an interrupt, for example). The nearest thing is a freezer's monitor, or the Ultimate's built-in one, which has plain breakpoints and stepping.</li>
+  <li><b>History, rewind and snapshots at any cycle</b>, the profiler, and C source-level debugging.</li>
+  <li><b>Repeatable runs</b>: on a real C64 the power-on RAM contents, ANE's magic value (it changes with temperature), the SID's noise fade time and small VIC-II/CIA timing details differ from chip to chip. VERA64 picks one fixed answer for each. Code that depends on them may behave differently on hardware.</li>
+  <li><b>Warp speed, running without a screen, lockstep with VICE</b>, and the debug server and MCP for agents.</li>
+  <li><b>Instant changes</b>: swapping the SID model, PAL/NTSC or the ROMs, and loading disk, tape and REU images in an instant.</li>
+  <li><b>The EXT IN track-info mailbox at <code>$C900</code></b> and <b>POT X following the audio level</b> (VERA64's own inventions).</li>
+</ul>
+<h3>Needs extra hardware</h3>
+<table>
+<tr><th>Feature</th><th>On a real C64 you need</th></tr>
+<tr><td><code>.d64</code> / <code>.g64</code> disks</td><td>A 1541 plus a transfer cable (ZoomFloppy) to write the image, or a Pi1541. An SD2IEC doesn't run drive code: it only speeds up the fast loaders its firmware knows, so check whether yours knows the one you use.</td></tr>
+<tr><td><code>.d81</code> disks (1581)</td><td>A 1581, or a homemade replica, with the image written to a 3.5" double-density disk; or an Ultimate II+ / Ultimate 64 (firmware 3.10 or later) or a Pi1541, both of which emulate one. An SD2IEC reads <code>.d81</code> files, with the same limit on fast loaders.</td></tr>
+<tr><td><code>.tap</code> / <code>.t64</code> tapes</td><td>A datasette with the program on tape, a TAPuino, or an Ultimate. <code>.t64</code> is really a container: put the program on disk or tape.</td></tr>
+<tr><td>GeoRAM</td><td>A GeoRAM or a clone, or an Ultimate; not together with a REU.</td></tr>
+<tr><td>Mouse, paddles</td><td>A 1351 or an adapter that acts as one; Commodore paddles (Atari ones use only about half their turn).</td></tr>
+<tr><td>Second SID</td><td>A stereo SID board or cartridge at the program's address, or an Ultimate 64.</td></tr>
+<tr><td>REU (any size)</td><td>1700/1764/1750 up to 512 KB (about 2 MB modified); 2-16 MB and <code>.reu</code> images need an Ultimate II+ / Ultimate 64 or a Turbo Chameleon.</td></tr>
+<tr><td>Packed audio / video (<code>pack</code>)</td><td>An REU big enough for the image, so in practice an Ultimate with a 2-16 MB REU.</td></tr>
+<tr><td>Cartridges, EasyFlash saves, freezers, Pagefox</td><td>The real cartridge, or EasyFlash 3 / Kung Fu Flash / Ultimate; which board runs which type is under <i>Cartridges</i>.</td></tr>
+<tr><td>User-port samplers</td><td>The sampler board and an audio source.</td></tr>
+<tr><td>EXT IN audio</td><td>A cable into AUDIO IN on the audio/video socket (pin 5), at a low level.</td></tr>
+<tr><td>The built-in ROMs (Open ROMs)</td><td>Two EPROMs in place of BASIC and KERNAL (one 16 KB chip on the short C64C board), or an Ultimate 64, which loads them as files. Always both. Not tried on a real C64 yet.</td></tr>
+<tr><td>The built-in 1541 DOS (Pascual DOS)</td><td>One 27128-type EPROM in a 1541-II, or its two halves in 2364 adapters in an older 1541. An Ultimate or a Pi1541 loads the file. Not tried on a real drive yet.</td></tr>
+<tr><td>Custom or picked ROMs (KERNAL, BASIC, character set, drive DOS)</td><td>Burned EPROMs and a KERNAL (or DOS) switcher board, or an Ultimate 64, which loads ROMs from files.</td></tr>
+<tr><td>6581 vs 8580, PAL vs NTSC vs PAL-N</td><td>A different SID chip; a different machine for the video standard. An Ultimate 64 switches between PAL and NTSC.</td></tr>
+</table>
+<p>The single box that covers the most is an <b>Ultimate 64 / Ultimate II+</b>: disk and tape images, REU up to 16 MB, most cartridge types and ROM files.</p>
+
+<h2>What is verified</h2>
+<p>Everything compared with VICE runs on Commodore's ROMs (<code>--roms DIR</code>), the same files in both.</p>
+<ul>
+  <li><b>The built-in ROMs</b>, against Commodore's as black boxes: of 60 BASIC sessions, all match but 5 or 6, where the clock was read a moment apart, a KERNAL byte or cursor column is meant to differ, or SAVE went to tape. 1,204 random expressions print the same. Disks written by five file, SAVE and relative-file programs are byte-identical, and all 229 key combinations give the same codes. A game boots from its <code>.d64</code> through Krill's loader and starts (with Commodore's 1541 DOS).</li>
+  <li><b>The 1541's built-in DOS</b>, against Commodore's as a black box: 26 of 33 relative-file cases, and 14 of 20 sessions of everyday use, come out the same, most of them with byte-identical disks. The others are the limits listed above, its own start-up message, leftover bytes, or places where the original hangs, miscounts blocks or loses a record. In 24 random programs of 26 disk jobs each, every file it left was right. In VICE it runs in step with VERA64: the C64 at all 600 checkpoints, the drive at 599 (one instruction apart at the other). Loading and saving take 20 to 30 % less time than on the original, relative files a sixth to a third less.</li>
+  <li><b>Boot</b>: 983,039 instructions from power-on through <code>READY.</code> match VICE's history, every register and the clock of every opcode fetch, with a pixel-identical screen. The same holds on all three NTSC models and the Drean.</li>
+  <li><b>Graphics</b>: the VIC stress and graphics tests are pixel-identical at every cycle compared on 8565, 6569, the NTSC chips and the 6572, with 1,499,999 instructions matching on the first two and 499,999 on each of the others.</li>
+  <li><b>CPU</b>: Klaus Dormann's functional test passes (30.6 M instructions), and on the original Lorenz 2.15 files VERA64 gets 246/263, exactly what x64sc 3.7.1 gets: the 17 <code>trap</code> tests stop at the same ANE ($8B) in both, since ANE's result depends on DMA timing. VICE's testbench copies, with ANE split out, all pass.</li>
+  <li><b>1541</b>: a true-drive <code>LOAD"*",8</code> matches for all 3,233,271 drive and 1,999,999 C64 instructions; a disk write gives a byte-identical <code>.d64</code>; G64 and the flux-level path match too.</li>
+  <li><b>1581</b>: the same load from a <code>.d81</code> matches for all 5,768,294 drive and 1,999,999 C64 instructions compared. Format, write, read, SAVE, scratch and validate match at all 750 checkpoints (30 M instructions) and leave a byte-identical <code>.d81</code>; NTSC and the Drean match at all 300 (12 M), and VICE's own 1581 test passes.</li>
+  <li><b>A game with a fast loader</b> (Krill's): 800 checkpoints over 16 M instructions match VICE, from <code>.d64</code>, <code>.g64</code> and on NTSC, and from a <code>.d81</code> on the 1581. (With one <code>.d64</code> the C64 matches at all 800; at one the drive is caught an instruction apart, as in the tape LOADs below.) Its title music matches all 3,540,096 samples.</li>
+  <li><b>SID</b>: 387,456 samples identical to VICE for 8580 and 6581 (375,680 on NTSC, 372,480 on the Drean), and 752,640 with two SIDs. <code>sidtest</code> matches reSID itself in every sampling mode.</li>
+  <li><b>Datasette</b>: a KERNAL LOAD from <code>.tap</code> (v1 and v0) with the 1541 on the bus matches VICE at all 1,100 C64 checkpoints (22 M instructions); PRESS PLAY, the load, STOP, REWIND, FAST FORWARD and PLAY match at all 3,100; VICE's tape-writing test records a byte-identical <code>.tap</code>. (In the LOAD runs the idle 1541 is caught one instruction apart at 3 and 5 of the checkpoints: when each emulator catches its drive up, not a difference in what it does.)</li>
+  <li><b>Cartridges</b>: test carts for 8K, 16K, Ultimax, Ocean, Magic Desk, EasyFlash, Action Replay, Retro Replay and Final Cartridge III boot instruction for instruction like VICE for 983,039 instructions, and so does the EasyFlash save test (erase, program, ID, error status). VICE's own EAPI, Nordic Power, Super Games and Pagefox tests pass. Simons' BASIC, Fun Play, Epyx FastLoad, C64 Game System and Dinamic follow VICE's code but haven't been run in lockstep.</li>
+  <li><b>VICE's own test suite</b> (<code>tools/testbench.py</code>, 1,544 tests; 146 skipped: 137 need a person or an analyzer, 9 need hardware or image types VERA64 lacks): of the 1,125 that the reference passes, VERA64 passes <b>all 1,125</b>: general 321/321, CIA 125/125, REU 81/81, VIC-II 240/240 (light pen included), SID 147/147, CPU 98/98, interrupts 35/35, C64 and cartridges 69/69 (freezers and Pagefox included), and the last 9 (GeoRAM, memory-expansion drivers, self-tests) too. Nothing the reference passes is left. On the SID, VERA64 takes three read-back fixes made after 3.7.1 (VICE trunk's and libresidfp's); <code>VERA64_SID_VICE371=1</code> gives 3.7.1's exact behaviour back, which the lockstep checks use.</li>
+  <li><b>Speed</b>: on one core of the test machine, 15–18× real time idle, 7–8× while the SID is producing audio, about 13× with a 1541 attached and 10× with a 1581. The <code>.wasm</code> build draws the same frames as native and runs about 4–5× real time under Node.</li>
+</ul>
+
+<h2>Common stumbles</h2>
+<ul>
+  <li><b>A game's fast loader hangs or falls back.</b> It wants Commodore's DOS: put <code>dos1541-325302-01_901229-05.bin</code> (or any <code>dos1541*</code> file) in the ROM folder and select it with <code>{"cmd":"roms","dos1541":"folder"}</code>, Machine → ROMs… or <code>--roms open:DIR</code>. <code>.d81</code> disks always need <code>dos1581-318045-02.bin</code> (or any <code>dos1581*</code>). The C64's own ROMs are built in; with <code>--roms DIR</code> BASIC, KERNAL and CHARGEN are matched by name too: the standard names first, then any <code>basic*</code> / <code>kernal*</code> / <code>chargen*</code> file of the right size.</li>
+  <li><b>A program crashes when its fast loader falls back to the KERNAL.</b> On a drive it calls generic (the built-in 1541 DOS, an SD2IEC) a loader may use the KERNAL's own routines, and those switch interrupts on again before they return, on Commodore's ROM too. With <code>$01</code> = <code>$35</code> and nothing set at <code>$FFFE</code>, the next timer interrupt jumps into nowhere. In your own code, stop the timer interrupt before the first load (<code>LDA #$7F</code>, <code>STA $DC0D</code>, <code>LDA $DC0D</code>) or set <code>$FFFE</code> first. To find it here: <code>break_add</code> at the address <code>$FFFE</code> holds.</li>
+  <li><b>It worked on the old boot screen.</b> A program that relies on undocumented parts of Commodore's ROMs needs them: <code>--roms DIR</code>, Machine → ROMs… → Use the folder's C64 ROMs, or <code>{"cmd":"roms","kernal":"folder"}</code>.</li>
+  <li><b>Keys do nothing.</b> Something is still loading. Use <code>frame</code> to see where it is, wait for the prompt with <code>run_until_text</code>, then press.</li>
+  <li><b>A save didn't stick.</b> The drive wrote into the image in memory, so use <code>drive</code> with <code>save:</code>. A cartridge's flash needs <code>cart save:</code>. In the web page, use Save disk or Save cart.</li>
+  <li><b>Wrong sound or timing.</b> Check the model: <code>c64c</code> = 8565 + 6526A + 8580 (VICE's default, and ours), <code>c64</code> = 6569 + 6526 + 6581, the NTSC three and the Drean. <code>reset</code> takes <code>model</code>.</li>
+  <li><b>The tape won't rewind.</b> After a LOAD the KERNAL's motor interlock is set until the keys go up: press <code>stop</code>, then <code>rewind</code>. Or <code>tape seek 0</code>.</li>
+  <li><b>"frame not known" for C variables.</b> The function was already running when the debug info was loaded. Load it earlier, or wait until the function is called again.</li>
+  <li><b>No sound from the CLI.</b> <code>boot</code> and <code>trace</code> only produce sound with <code>--wav FILE</code>. Over MCP, use <code>audio</code> with <code>record:true</code>, then <code>save:</code>.</li>
+</ul>
+
+<h2>Reference: every command's arguments <span class="new">NEW</span></h2>
+<p>Taken from the running server. The names are the same as MCP tools and as JSON lines (<code>{"cmd":"mem","addr":"$0801","len":16}</code>); <b>bold</b> ones are required. JSON lines also have <code>quit</code>, and take <code>path</code> in <code>profile_map</code> (where the picture goes), <code>offset</code> in <code>screen_text</code> (a game's own font: screen code + offset = ASCII), <code>reset:false</code> in <code>cart</code> and <code>c_sp</code> in <code>debuginfo</code> (the C stack pointer's address); <code>load_disk</code>, <code>run_until_text</code> and <code>frame</code> are MCP only.</p>
+<table class="ref">
+<tr><th>Command</th><th>Arguments</th></tr>
+<tr><td class="k"><code>load_disk</code></td><td><code>autostart</code> true/false, <code>file</code>, <code>max_frames</code> n, <b><code>path</code></b>, <code>reset</code> true/false</td></tr>
+<tr><td class="k"><code>run_until_text</code></td><td><code>max_frames</code> n, <b><code>text</code></b></td></tr>
+<tr><td class="k"><code>frame</code></td><td><code>scale</code> n</td></tr>
+<tr><td class="k"><code>regs</code></td><td>–</td></tr>
+<tr><td class="k"><code>set_regs</code></td><td><code>a</code> n, <code>p</code> n, <code>pc</code>, <code>sp</code> n, <code>x</code> n, <code>y</code> n</td></tr>
+<tr><td class="k"><code>step</code></td><td><code>n</code> n</td></tr>
+<tr><td class="k"><code>run</code></td><td><code>cycles</code> n, <code>frames</code> n, <code>steps</code> n, <code>until</code></td></tr>
+<tr><td class="k"><code>reset</code></td><td><code>cia</code> 6526/6526a, <code>hard</code> true/false, <code>keep_drive</code> true/false, <code>model</code> c64c/c64/ntsc/newntsc/oldntsc/drean</td></tr>
+<tr><td class="k"><code>break_add</code></td><td><code>capture</code> list, <code>cond</code>, <code>log</code> true/false, <b><code>pc</code></b></td></tr>
+<tr><td class="k"><code>break_list</code></td><td>–</td></tr>
+<tr><td class="k"><code>break_del</code></td><td><b><code>id</code></b> n</td></tr>
+<tr><td class="k"><code>break_clear</code></td><td>–</td></tr>
+<tr><td class="k"><code>watch_add</code></td><td><code>hi</code>, <b><code>lo</code></b>, <code>log</code> true/false, <code>read</code> true/false, <code>write</code> true/false</td></tr>
+<tr><td class="k"><code>watch_clear</code></td><td>–</td></tr>
+<tr><td class="k"><code>log</code></td><td><code>max</code> n</td></tr>
+<tr><td class="k"><code>trace</code></td><td><code>max</code> n, <code>n</code> n, <code>on</code> true/false</td></tr>
+<tr><td class="k"><code>mem</code></td><td><b><code>addr</code></b>, <code>bank</code> cpu/ram, <code>len</code> n</td></tr>
+<tr><td class="k"><code>mem_write</code></td><td><b><code>addr</code></b>, <b><code>hex</code></b>, <code>io</code> true/false</td></tr>
+<tr><td class="k"><code>disasm</code></td><td><code>addr</code>, <code>n</code> n</td></tr>
+<tr><td class="k"><code>load_prg</code></td><td><code>basic</code> true/false, <b><code>path</code></b></td></tr>
+<tr><td class="k"><code>symbols</code></td><td><b><code>path</code></b></td></tr>
+<tr><td class="k"><code>profile</code></td><td><code>on</code> true/false</td></tr>
+<tr><td class="k"><code>profile_report</code></td><td><code>folded</code>, <code>sort</code> self/incl/calls, <code>top</code> n</td></tr>
+<tr><td class="k"><code>profile_map</code></td><td><code>scale</code> n</td></tr>
+<tr><td class="k"><code>debuginfo</code></td><td><code>breakpoints</code> true/false, <b><code>path</code></b></td></tr>
+<tr><td class="k"><code>where</code></td><td><code>addr</code></td></tr>
+<tr><td class="k"><code>locals</code></td><td><code>frame</code> n</td></tr>
+<tr><td class="k"><code>var</code></td><td><code>frame</code> n, <b><code>name</code></b></td></tr>
+<tr><td class="k"><code>backtrace</code></td><td>–</td></tr>
+<tr><td class="k"><code>source</code></td><td><code>file</code>, <code>line</code> n, <code>n</code> n</td></tr>
+<tr><td class="k"><code>step_line</code></td><td><code>level</code> c/asm, <code>max</code> n, <code>over</code> true/false</td></tr>
+<tr><td class="k"><code>finish</code></td><td><code>max</code> n</td></tr>
+<tr><td class="k"><code>screen_text</code></td><td>–</td></tr>
+<tr><td class="k"><code>screenshot</code></td><td><b><code>path</code></b></td></tr>
+<tr><td class="k"><code>type</code></td><td><code>gap</code> n, <code>hold</code> n, <b><code>text</code></b></td></tr>
+<tr><td class="k"><code>paste</code></td><td><b><code>text</code></b></td></tr>
+<tr><td class="k"><code>keys</code></td><td><code>frames</code> n, <b><code>keys</code></b> list</td></tr>
+<tr><td class="k"><code>snapshot_save</code></td><td><code>name</code>, <code>path</code></td></tr>
+<tr><td class="k"><code>snapshot_load</code></td><td><code>name</code>, <code>path</code></td></tr>
+<tr><td class="k"><code>snapshot_prg</code></td><td><b><code>path</code></b></td></tr>
+<tr><td class="k"><code>cart</code></td><td><code>attach</code>, <code>delay</code> n, <code>detach</code> true/false, <code>freeze</code> true/false, <code>save</code></td></tr>
+<tr><td class="k"><code>snapshot_list</code></td><td>–</td></tr>
+<tr><td class="k"><code>georam</code></td><td><code>detach</code> true/false, <code>load</code>, <code>save</code>, <code>size</code> n</td></tr>
+<tr><td class="k"><code>port</code></td><td><code>device</code> mouse/paddles/none, <code>left</code> true/false, <code>move</code> list, <code>port</code> 1/2, <code>right</code> true/false, <code>x</code> n, <code>y</code> n</td></tr>
+<tr><td class="k"><code>reu</code></td><td><code>detach</code> true/false, <code>load</code>, <code>save</code>, <code>size</code> n</td></tr>
+<tr><td class="k"><code>pack</code></td><td><code>audio</code>, <code>audiodata</code>, <code>bg</code> n, <code>cap</code> n, <code>fps</code> n, <code>hyst</code> n, <code>images</code>, <code>in</code>, <b><code>kind</code></b> audio/video/art/plate/screen, <code>load</code> true/false, <b><code>out</code></b>, <code>preview</code>, <code>rate</code> n, <code>raw</code>, <code>rawframes</code>, <code>size</code> n, <code>verify</code> true/false</td></tr>
+<tr><td class="k"><code>userport</code></td><td><code>device</code> sampler8/sampler4/none</td></tr>
+<tr><td class="k"><code>roms</code></td><td><code>apply</code> true/false, <code>basic</code>, <code>chargen</code>, <code>dos1541</code>, <code>dos1581</code>, <code>kernal</code></td></tr>
+<tr><td class="k"><code>tape</code></td><td><code>autostart</code>, <code>eject</code> true/false, <code>file</code> n, <code>insert</code>, <code>key</code> play/stop/forward/rewind/record, <code>new</code>, <code>save</code>, <code>seek</code> n</td></tr>
+<tr><td class="k"><code>vic</code></td><td>–</td></tr>
+<tr><td class="k"><code>sprites</code></td><td>–</td></tr>
+<tr><td class="k"><code>cia</code></td><td><code>n</code> 1/2</td></tr>
+<tr><td class="k"><code>sid</code></td><td><code>model</code> 6581/8580, <code>n</code> 1/2, <code>second</code></td></tr>
+<tr><td class="k"><code>audio</code></td><td><code>bits</code> 8/16, <code>input</code>, <code>input_off</code> true/false, <code>level</code> n, <code>loop</code> true/false, <code>mono</code> true/false, <code>queue</code>, <code>rate</code> n, <code>record</code> true/false, <code>save</code></td></tr>
+<tr><td class="k"><code>drive</code></td><td><code>attach</code>, <code>detach</code> true/false, <code>enable</code> true/false, <code>save</code>, <code>type</code> 1541/1581</td></tr>
+<tr><td class="k"><code>drive_mem</code></td><td><b><code>addr</code></b>, <code>len</code> n</td></tr>
+<tr><td class="k"><code>drive_disasm</code></td><td><code>addr</code>, <code>n</code> n</td></tr>
+<tr><td class="k"><code>drive_break_add</code></td><td><b><code>pc</code></b></td></tr>
+<tr><td class="k"><code>drive_break_del</code></td><td><code>pc</code></td></tr>
+<tr><td class="k"><code>drive_break_list</code></td><td>–</td></tr>
+<tr><td class="k"><code>drive_log</code></td><td><code>clear</code> true/false, <code>n</code> n, <code>on</code> true/false</td></tr>
+</table>
+<h2>Reference: test script steps <span class="new">NEW</span></h2>
+<p>One step per line; <code>#</code> starts a comment. Strings are in double quotes with <code>\r</code>, <code>\n</code>, <code>\"</code>, <code>\\</code> and <code>\xNN</code> (a PETSCII byte). Durations: frames (<code>150</code>), seconds (<code>3s</code>), or cycles (<code>20000c</code>, <code>run</code> only). Numbers: <code>42</code>, <code>$2a</code>, <code>0x2a</code>, <code>%101010</code>. Input paths are relative to the script, output paths to <code>--out</code>; <code>${VAR}</code> takes an environment variable.</p>
+<table class="ref">
+<tr><th>Step</th><th>What it does</th></tr>
+<tr><td><code>name "TEXT"</code></td><td>the test's name in the report (default: the file name)</td></tr>
+<tr><td><code>require VAR …</code></td><td>skip the script unless these environment variables are set</td></tr>
+<tr><td><code>roms open</code></td><td>run on the built-in ROMs whatever <code>--roms</code> says</td></tr>
+<tr><td><code>require rom NAME …</code></td><td>skip without that ROM: <code>commodore</code> (the C64's), <code>commodore-dos</code> (the 1541's), <code>dos1581</code></td></tr>
+<tr><td><code>model c64c</code> / <code>c64</code> / <code>ntsc</code> / <code>newntsc</code> / <code>oldntsc</code> / <code>drean</code></td><td>switch model (and power cycle); goldens are 384×272 on PAL, 384×247 on NTSC</td></tr>
+<tr><td><code>reset</code> / <code>reset soft</code></td><td>power cycle / reset</td></tr>
+<tr><td><code>symbols FILE</code></td><td>load cc65 or VICE labels; addresses can then be names</td></tr>
+<tr><td><code>textmap ascii</code> / <code>textmap offset N</code> / <code>textmap petscii</code></td><td>how to read the text screen of a game with its own font (<code>ascii</code>: screen code = ASCII − 32)</td></tr>
+<tr><td><code>disk FILE</code></td><td>insert a .d64 / .g64 / .d81</td></tr>
+<tr><td><code>drive 1541</code> / <code>drive 1581</code></td><td>make device 8 that drive, switched on without a disk</td></tr>
+<tr><td><code>disk FILE autostart ["NAME"] [timeout T]</code></td><td>reset, insert, <code>LOAD"*",8,1</code> (or NAME), wait, <code>RUN</code></td></tr>
+<tr><td><code>eject</code></td><td>remove the disk</td></tr>
+<tr><td><code>prg FILE [run]</code></td><td>wait for READY., load a PRG into RAM, optionally RUN</td></tr>
+<tr><td><code>run T</code> / <code>run until ADDR [timeout T]</code></td><td>run for a time / until PC reaches ADDR</td></tr>
+<tr><td><code>wait "TEXT" [timeout T]</code></td><td>run until the text is on the screen (case-insensitive; default 60 s)</td></tr>
+<tr><td><code>wait drive idle [timeout T]</code></td><td>run until the drive's motor and LED are off (a 1581 keeps a track in RAM: do this before <code>save disk</code>)</td></tr>
+<tr><td><code>type "TEXT" [hold N] [gap N]</code></td><td>real key presses, frame-timed</td></tr>
+<tr><td><code>paste "TEXT"</code></td><td>through the KERNAL keyboard buffer (fast; only while the KERNAL reads keys)</td></tr>
+<tr><td><code>key NAME … [frames N]</code></td><td>hold keys together (<code>RETURN</code>, <code>SPACE</code>, <code>F1</code>, <code>LSHIFT</code>, <code>RUN/STOP</code>, <code>RESTORE</code>, …), then release</td></tr>
+<tr><td><code>press KEY until "TEXT" [timeout T]</code></td><td>tap a key every second until the text appears (intros, "press any key")</td></tr>
+<tr><td><code>joy PORT DIRS [T]</code></td><td>the joystick: <code>joy 2 up+fire 10</code> (<code>up down left right fire</code>)</td></tr>
+<tr><td><code>poke ADDR BYTES…</code></td><td>write through the memory map (<code>poke $d020 0</code> sets the border)</td></tr>
+<tr><td><code>snapshot [NAME]</code> / <code>restore [NAME]</code></td><td>save / go back to the whole machine state</td></tr>
+<tr><td><code>record</code></td><td>start collecting the SID output (48 kHz) for <code>expect audio</code> / <code>save audio</code></td></tr>
+<tr><td><code>audioin FILE</code></td><td>feed a WAV into the SID's EXT IN pin (<code>$D417</code> bit 3 for the filter, the <code>$D418</code> mix bit straight out)</td></tr>
+<tr><td><code>shot FILE</code></td><td>save a screenshot</td></tr>
+<tr><td><code>save disk FILE</code> / <code>save audio FILE</code></td><td>write the disk image (with what the 1541 wrote) / the recorded sound</td></tr>
+<tr><td><code>debuginfo FILE.dbg</code></td><td>load cc65 / KickAssembler debug info; <code>file.c:LINE</code> then works as an address</td></tr>
+<tr><td><code>break ADDR [if COND]</code></td><td>a breakpoint (<code>break game.c:120</code>, <code>break $c000</code>, <code>break _main if a==0</code>); a running step that hits one stops there and the script goes on</td></tr>
+<tr><td><code>continue [timeout T]</code></td><td>run to the next breakpoint (fails if none is hit)</td></tr>
+<tr><td><code>step</code> / <code>next</code> / <code>finish</code> <code>[timeout T] [level c|asm]</code></td><td>one source line into calls / over calls / out of the function</td></tr>
+<tr><td><code>profile on</code> / <code>off</code> / <code>report FILE</code> / <code>map FILE.png</code> / <code>folded FILE</code></td><td>the cycle profiler (outputs go to <code>--out</code>)</td></tr>
+<tr><td><code>cart FILE.crt</code> / <code>cart off</code></td><td>power cycle with the cartridge in / out</td></tr>
+<tr><td><code>freeze [delay N]</code></td><td>press the freezer cartridge's button (it pulls NMI after N cycles, default 1)</td></tr>
+<tr><td><code>georam KB</code> / <code>georam off</code></td><td>plug in a GeoRAM (64 ... 4096) / remove it, and power cycle</td></tr>
+<tr><td><code>sid2 ADDR [6581|8580]</code> / <code>sid2 off</code></td><td>a second SID (stereo) / remove it</td></tr>
+<tr><td><code>mouse PORT</code> / <code>mouse PORT move DX DY</code> / <code>mouse PORT left|right [up]</code> / <code>mouse PORT off</code></td><td>a 1351 in control port 1 or 2</td></tr>
+<tr><td><code>paddles PORT [X Y]</code> / <code>paddles PORT left|right [up]</code></td><td>a pair of paddles and what they read</td></tr>
+<tr><td><code>expect audio left|right silent|nonsilent</code></td><td>one channel of a stereo recording</td></tr>
+<tr><td><code>reu KB</code> / <code>reu off</code></td><td>plug in a REU of that size (128 ... 16384) / remove it, and power cycle</td></tr>
+<tr><td><code>pack audio IN OUT [rate N] [load]</code> / <code>pack video RAW OUT [fps N] [audio WAV] [cap N] [hyst N] [size N] [noverify] [load]</code></td><td>convert into an REU image (OUT in the output dir), and with <code>load</code> into the REU</td></tr>
+<tr><td><code>pack art DIR IMG …</code> / <code>pack plate IMG OUT [preview P] [bg N]</code> / <code>pack screen IMG OUT [load]</code></td><td>convert pictures (see <code>pack</code>)</td></tr>
+<tr><td><code>userport sampler8</code> / <code>sampler4</code> / <code>none</code></td><td>plug a sampler into the user port (it hears <code>audioin</code>'s feed)</td></tr>
+<tr><td><code>tape FILE [autostart]</code></td><td>put a <code>.tap</code> in the datasette (or a <code>.t64</code>, whose first file goes into memory); <code>autostart</code> also presses PLAY and types <code>LOAD</code> and <code>RUN</code></td></tr>
+<tr><td><code>tape play</code> / <code>stop</code> / <code>rewind</code> / <code>forward</code> / <code>record</code></td><td>press a datasette key</td></tr>
+<tr><td><code>tape new [NAME]</code> / <code>tape save FILE</code> / <code>tape eject</code> / <code>tape seek N</code></td><td>a blank tape to record onto / write the tape out as a <code>.tap</code> (into the output dir) / take it out / move to byte N of the pulse data at once</td></tr>
+<tr><td><code>expect cart flash erasing</code> / <code>idle</code>, <code>expect cart mode 16K</code>, <code>expect cart bank N</code></td><td>the cartridge's flash chips, mode, ROML bank</td></tr>
+<tr><td><code>save snapshot FILE</code> / <code>load snapshot FILE</code> / <code>save prg FILE</code> / <code>save cart FILE</code></td><td>snapshot files, a runnable PRG, the cartridge image with its flash (<code>${OUT}/name</code> reads back what the script saved)</td></tr>
+<tr><td><code>show locals [N]</code> / <code>show var NAME</code> / <code>show backtrace</code> / <code>show {JSON}</code></td><td>print a result (C variables, the call stack, any command) into the output</td></tr>
+<tr><td><code>expect var PATH size N</code></td><td>a C variable's (or path's) size in bytes</td></tr>
+<tr><td><code>expect file OUT same REF</code> / <code>expect file OUT size N</code></td><td>a file the script wrote (in the output dir) is byte-identical to REF (beside the script) / is N bytes</td></tr>
+<tr><td><code>cmd {JSON}</code></td><td>any debug-server command, e.g. <code>cmd {"cmd":"break_add","pc":"$c000"}</code></td></tr>
+</table>
+<table class="ref">
+<tr><th>Check</th><th>Passes when</th></tr>
+<tr><td><code>expect text "TEXT"</code> / <code>expect no-text "TEXT"</code></td><td>the text is / isn't on the screen</td></tr>
+<tr><td><code>expect line N "TEXT"</code></td><td>screen row N (0–24) is exactly TEXT (trailing spaces ignored)</td></tr>
+<tr><td><code>expect mem ADDR B B B …</code></td><td>memory from ADDR holds these hex bytes</td></tr>
+<tr><td><code>expect mem ADDR [&amp; MASK] == V</code> (or <code>!=</code>)</td><td>one byte, optionally masked</td></tr>
+<tr><td><code>expect reg R V</code> / <code>expect reg R in LO HI</code></td><td>a register (<code>pc a x y sp p</code>) is V / in a range</td></tr>
+<tr><td><code>expect border C</code> / <code>expect background C</code></td><td>the VIC colour ($D020 / $D021)</td></tr>
+<tr><td><code>expect screen FILE.png [tolerance N] [region X Y W H]</code></td><td>the frame (384×272, borders included) matches the golden PNG, with at most N differing pixels, optionally only inside a region</td></tr>
+<tr><td><code>expect audio silent</code> / <code>nonsilent</code></td><td>the sound since <code>record</code> is silent / isn't</td></tr>
+<tr><td><code>expect audio FILE.wav [tolerance N]</code></td><td>the sound since <code>record</code> matches the golden WAV sample for sample (within N)</td></tr>
+<tr><td><code>expect time NAME [max] &lt; N lines</code> / <code>expect time NAME &lt; N%</code> / <code>expect time irq [max] &lt; N lines</code></td><td>a routine's raster time per frame (average, or the worst frame) or share of all cycles, while profiling; <code>irq</code> is all interrupt handlers (<code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code>, <code>&gt;=</code>)</td></tr>
+<tr><td><code>expect src "FILE:LINE"</code> / <code>expect function NAME</code></td><td>the PC is on that source line / in that function (needs <code>debuginfo</code>)</td></tr>
+<tr><td><code>expect var NAME == N</code> (<code>!=</code> <code>&lt;</code> <code>&gt;</code> <code>&lt;=</code> <code>&gt;=</code>, N may be negative) / <code>expect var NAME "TEXT"</code> / <code>expect var NAME type T</code></td><td>a C variable's value, its text as shown (<code>"VERA"</code>, <code>{0, 3, 6}</code>) or its type; <code>NAME@1</code> looks in the caller's call</td></tr>
+<tr><td><code>expect backtrace F1 F2 …</code></td><td>the C call stack starts with these functions, innermost first</td></tr>
+<tr><td><code>expect drive led on/off</code>, <code>motor on/off</code>, <code>track N</code>, <code>written yes/no</code>, <code>type 1541/1581</code></td><td>the drive's state</td></tr>
+</table>
+<h2>Reference: the command line <span class="new">NEW</span></h2>
+<table class="ref">
+<tr><th>vera64 …</th><th>Options</th></tr>
+<tr><td class="k"><code>boot</code></td><td>run and stop: <code>--frames N --type TEXT --png FILE --wav FILE</code>, and the machine options</td></tr>
+<tr><td class="k"><code>serve</code></td><td><code>--port 6510</code> and the machine options</td></tr>
+<tr><td class="k"><code>mcp</code></td><td>stdio, or <code>--http ADDR:PORT [--token T]</code>; and the machine options</td></tr>
+<tr><td class="k"><code>ctl</code></td><td><code>[--port N | --mcp [HOST:PORT]] [--token T] [--json] COMMAND …</code>; <code>ctl help</code> lists the commands</td></tr>
+<tr><td class="k"><code>test</code></td><td><code>[--update] [--fail-fast] [-j N] [--junit FILE] [--out DIR] [-v] SCRIPT|DIR …</code></td></tr>
+<tr><td class="k"><code>pack</code></td><td><code>audio</code>, <code>video</code>, <code>art</code>, <code>plate</code>, <code>screen</code>: the converters</td></tr>
+<tr><td class="k"><code>trace</code></td><td>an instruction trace to a file, for comparing with VICE: <code>--n COUNT --out FILE [--dtrace FILE] [--skip N] [--last K] [--checkpoint K]</code>, <code>--until-clk C --png F</code>, <code>--at N:ADDR=HEX</code>, <code>--tape F --tape-play</code></td></tr>
+<tr><td class="k"><code>testprog</code></td><td>one VICE test program: <code>--prg|--d64|--cart FILE --cycles N [--png FILE]</code>; exit 0 pass, 255 fail, 1 timeout, 3 unsupported</td></tr>
+<tr><td class="k"><code>lorenz</code></td><td>the Lorenz CPU suite: <code>--dir DIR [--only NAME] [--cia-old]</code></td></tr>
+<tr><td class="k"><code>convert</code></td><td><code>IN.d64 OUT.g64</code></td></tr>
+<tr><td class="k"><code>sidtest</code></td><td><code>MODEL METHOD EVENTS OUT READS</code>: replays SID register writes</td></tr>
+<tr><td class="k">machine options</td><td><code>--roms DIR | open | open:DIR</code>, <code>--model c64c|c64|ntsc|newntsc|oldntsc|drean</code>, <code>--d64 FILE</code> (<code>.d64</code>, <code>.g64</code> or <code>.d81</code>), <code>--drive 1541|1581</code>, <code>--cart FILE</code>, <code>--reu KB</code>, <code>--georam KB</code>, <code>--sid2 ADDR</code>, <code>--port1</code>/<code>--port2</code> <code>mouse|paddles</code>, <code>--audio-in WAV</code> (repeat to queue), <code>--audio-once</code>, <code>--audio-level X</code></td></tr>
+</table>
+<h2>Where things are</h2>
+<pre>vera64/
+  core/src/   cpu.rs cia.rs vic.rs vic_tables.rs c64.rs openroms.rs drive.rs drive1581.rs cart.rs eapi.rs
+              reu.rs georam.rs controlport.rs tape.rs snap.rs snapprg.rs audio.rs feed.rs mailbox.rs lib.rs sid/
+  core/roms/  basic_c64.rom kernal_c64.rom chargen_openroms.rom dos1541_pascual.rom: the built-in ROMs
+  open-roms/  the C64's: the whole Open ROMs tree; the new BASIC is in src/basic_v2
+  dos1541/    the 1541's DOS: src/dos.s; VERA64.md says what was changed
+  pack/src/   lib.rs (the REU audio and BDV2 video packers)  img.rs (the pictures); its own crate, vera64-pack
+  dbg/src/    main.rs ctl.rs server.rs mcp.rs test.rs srcmap.rs cvars.rs profile.rs shot.rs lib.rs
+  gui/src/    main.rs keys.rs audio.rs
+  web/        src/lib.rs www/index.html www/vera64.wasm build.sh examples/
+  tests/      scripts/ (*.v64t, golden/, data/)   openroms/ and dos1541/ (comparisons with Commodore's)   vicstress.s gfxtest.s sidtest.s stereotest.s pottest.s d81.bas writelog.bas
+  tools/      v64.py mcp_smoke.py ctl_smoke.sh check.sh build_roms.sh testbench.py tape_games.sh vice_ref.sh vice_cp.py vice_shot.sh
+              vice_drive_ref.sh cmptrace.py cmpshot.py cmpwav.py mkcrt.py prg2tap.py web_node_*.mjs ci/
+  scripts/    gen_cycletab.py
+  docs/       vera64-guide.html (this guide's source)
+  target/release/vera64</pre>
+
+<div class="foot">Copyright © 2026 VERA Labs. Derived from VICE, © the VICE Team; GNU GPL v3 or later (see COPYING).
+Built-in ROMs: Open ROMs, © Paul Gardner-Stephen, Roman Standzikowski and contributors, GNU LGPL v3 or later, with Microsoft BASIC, © Microsoft, MIT license (see open-roms/LICENSE). The 1541's DOS: © Pascual Candel Palazón, with changes © VERA Labs, MIT license (dos1541/LICENSE). Built with them, the programs as a whole are under GPL v3 or later.<br>
+Updated for stage 34 on 2026-12-25 and checked against <code>README.md</code>, the CLI usage and the
+MCP tool list read from the build, and the test results; every JSON example was run.</div>
+</body>
+</html>

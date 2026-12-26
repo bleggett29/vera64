@@ -1,0 +1,29 @@
+# GeoRAM: paging through $DFFE/$DFFF, contents kept over a reset and in a
+# snapshot file, and out of the way when it's unplugged.
+# (C) 2026 VERA Labs by Brian Scott. GPL-3.0-or-later.
+name "GeoRAM (512 KB)"
+georam 512
+wait "READY."
+# page 5 of block 3, then page 5 of block 0
+paste "POKE57342,5:POKE57343,3:POKE56832,86\r"
+paste "POKE57343,0:POKE56832,69\r"
+run 1s
+expect mem $de00 == $45
+paste "POKE57343,3\r"
+run 0.5s
+expect mem $de00 == $56
+# registers wrap at the size: page 69 is 5, block 35 is 3 (512 KB = 32 blocks)
+paste "POKE57342,69:POKE57343,35\r"
+run 0.5s
+expect mem $de00 == $56
+save snapshot geo.v64s
+reset soft
+run 3s
+expect mem $de00 != $56             # a reset goes back to page 0, block 0
+paste "POKE57342,5:POKE57343,3\r"
+run 0.5s
+expect mem $de00 == $56             # and keeps the contents
+georam off
+wait "READY."
+load snapshot ${OUT}/geo.v64s
+expect mem $de00 == $56

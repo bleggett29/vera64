@@ -1,0 +1,54 @@
+# The built-in ROMs (Open ROMs: core/roms, source in open-roms/): boot screen,
+# BASIC, error messages, key codes, and LOAD from tape. Runs on them whatever
+# --roms says. The comparison with Commodore's BASIC is in tests/openroms/.
+# (C) 2026 VERA Labs by Brian Scott. GPL-3.0-or-later.
+name "built-in ROMs: boot, BASIC, keys, tape"
+roms open
+
+wait "READY."
+expect line 1 "     **** VERA LABS SYSTEM 64 ****"
+expect line 3 "    ALL YOUR BYTES ARE BELONG TO US"
+run 5
+expect screen golden/openroms-ready.png region 0 0 384 83
+
+paste "\x9310 DIMA$(2):FORI=0TO2:READA$(I):NEXT\r"
+paste "20 DEFFNR(X)=INT(X*100+.5)/100\r"
+paste "30 FORI=2TO0STEP-1:PRINTA$(I);TAB(10);FNR(SQR(I+2)):NEXT\r"
+paste "40 GOSUB60:PRINTLEFT$(A$(0)+STR$(1/3),9);PEEK(43);PEEK(44)\r"
+paste "50 PRINT1/0\r"
+paste "60 IFA$(1)>A$(2)THENPRINT\"OK\"\r"
+paste "70 RETURN:DATAVAN,MARGE,BRICK\r"
+paste "RUN\r"
+run 2s
+expect text "BRICK      2"
+expect text "MARGE      1.73"
+expect text "VAN        1.41"
+expect text "VAN .3333"
+expect text "?DIVISION BY ZERO  ERROR IN 50"
+
+# shifted letters come back as $C1-$DA, CTRL+T deletes
+paste "\x93NEW\r"
+paste "10 GETA$:IFA$=\"\"THEN10\r"
+paste "20 PRINTASC(A$):GOTO10\r"
+paste "RUN\r"
+run 1s
+key LSHIFT R frames 6
+run 20
+key SPACE frames 4
+run 20
+expect text " 210"
+expect text " 32"
+key STOP frames 4
+run 20
+expect text "BREAK IN 10"
+
+# a tape in the KERNAL's format
+paste "\x93"
+tape data/tape/hello.tap
+paste "LOAD\r"
+wait "PRESS PLAY ON TAPE"
+tape play
+wait "FOUND HELLO" timeout 30s
+wait "LOADING FROM $0801 TO $0B8F" timeout 60s
+paste "RUN\r"
+wait "TAPE LOAD OK" timeout 5s

@@ -1,0 +1,22 @@
+;; #LAYOUT# STD *       #TAKE
+;; #LAYOUT# *   *       #IGNORE
+
+; This file is under the MIT license, it contains code released by Microsoft Corporation.
+; See LICENSE for more information.
+
+DIM3:
+	jsr CHKCOM                 	; MUST BE A COMMA
+DIM:
+	tax                        	; SET [ACCX] NONZERO.
+	; [ACCA] MUST BE NONZERO TO WORK RIGHT.
+DIM1:
+	jsr PTRGT1
+DIMCON:
+	jsr CHRGOT                 	; GET LAST CHARACTER.
+	bne DIM3
+	rts
+	; ROUTINE TO READ THE VARIABLE NAME AT THE CURRENT TEXT POSITION
+	; AND  PUT A POINTER TO ITS VALUE IN VARPNT. [TXTPTR]
+	; POINTS TO THE TERMINATING CHARCTER.. NOT THAT EVALUATING SUBSCRIPTS
+	; IN A VARIABLE NAME CAN CAUSE RECURSIVE CALLS TO "PTRGET" SO AT
+	; THAT POINT ALL VALUES MUST BE STORED ON THE STACK.

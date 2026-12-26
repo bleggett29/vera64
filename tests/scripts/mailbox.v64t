@@ -1,0 +1,55 @@
+# The SID EXT IN track-info mailbox at $C900. VERA64 writes it once a frame
+# only while this program's signature ("V64MAIL1") is at $C900 and a WAV is
+# attached; the C64 side reads it when the 16-bit sequence at $C908 is even.
+# (C) 2026 VERA Labs by Brian Scott. GPL-3.0-or-later.
+name "SID EXT IN track-info mailbox"
+
+wait "READY."
+
+# no signature yet: fill the block with $AA and attach a tagged WAV. Nothing in
+# the 148-byte block may change.
+cmd {"cmd":"mem_write","addr":"$c900","hex":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+audioin data/mailbox/tagged.wav
+run 0.2s
+paste "10 A=0:FOR I=49152TO49299:IF PEEK(I)<>170 THEN A=A+1\r"
+paste "20 POKE 828,A:PRINT \"JUNK\";A\r"
+paste "RUN\r"
+wait "JUNK" timeout 10s
+expect mem $033c == 0                                 # all 148 bytes still $AA
+
+# put up the signature: the block fills in, sequence even when complete
+cmd {"cmd":"mem_write","addr":"$c900","hex":"5636344d41494c31"}
+run 0.1s
+expect mem $c908 & 1 == 0                             # seq even: not mid-update
+expect mem $c90a 0d 64                                # active+loop+tags, gain 100
+expect mem $c90c != 0                                 # level meter not silent
+expect mem $c90d 01                                   # layout version
+expect mem $c910 02 00                                # total = 2 s
+expect mem $c914 20 20 20 20 20 20 20 16 05 12 01 27 13 20 22 14 05 13 14 22 20 14 0f 0e 05 20 20 20 20 20 20 20
+expect mem $c934 20 20 20 20 20 20 20 20 20 20 20 16 05 12 01 20 0c 01 02 13 20 20 20 20 20 20 20 20 20 20 20 20
+expect mem $c954 20 20 20 20 20 20 20 20 0d 01 09 0c 02 0f 18 20 13 05 13 13 09 0f 0e 13 20 20 20 20 20 20 20 20
+expect mem $c974 14 01 07 07 05 04 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20
+
+# elapsed advances: re-attach restarts at 0, then 1.3 s of frames
+audioin data/mailbox/tagged.wav
+run 1.3s
+expect mem $c90e 01 00                                # elapsed = 1 s
+expect mem $c908 & 1 == 0
+
+# detach: writes stop. Zero the sequence and it stays zero.
+cmd {"cmd":"audio","input_off":true}
+cmd {"cmd":"mem_write","addr":"$c908","hex":"0000"}
+run 0.2s
+expect mem $c908 00 00
+
+# a WAV with no tags: the file name is the title, artist/album stay blank
+audioin data/mailbox/untagged-song.wav
+run 0.1s
+expect mem $c908 & 1 == 0
+expect mem $c90a 05                                   # active+loop, no tags
+expect mem $c90c != 0
+expect mem $c914 20 20 20 20 20 20 20 20 20 15 0e 14 01 07 07 05 04 2d 13 0f 0e 07 20 20 20 20 20 20 20 20 20 20
+expect mem $c934 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20
+expect mem $c954 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20
+expect mem $c974 15 0e 14 01 07 07 05 04 2d 13 0f 0e 07 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20
+cmd {"cmd":"audio","input_off":true}

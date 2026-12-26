@@ -1,0 +1,50 @@
+;; #LAYOUT# STD *       #TAKE
+;; #LAYOUT# *   *       #IGNORE
+
+; This file is under the MIT license, it contains code released by Microsoft Corporation.
+; See LICENSE for more information.
+
+MOVINS:
+	ldy #0                     	; GET ADDR OF STRING.
+	lda (STRNG1),y
+	pha
+	iny
+	lda (STRNG1),y
+	tax
+	iny
+	lda (STRNG1),y
+	tay
+	pla
+MOVSTR:
+	stx INDEX
+	sty INDEX+1
+MOVDO:
+	tay
+	beq MVDONE
+	pha
+MOVLP:
+	dey
+	lda (INDEX),y
+	sta (FRESPC),y
+QMOVE:
+	tya
+	bne MOVLP
+	pla
+MVDONE:
+	clc
+	adc FRESPC
+	sta FRESPC
+	bcc MVSTRT
+	inc FRESPC+1
+MVSTRT:
+	rts
+	; "FRETMP" IS PASSED A STRING DESCRIPTOR PNTR IN [Y,A].
+	; A CHECK IS MADE TO SEE IF THE STRING DESCRIPTOR POINTS TO THE LAST
+	; TEMPORARY DESCRIPTOR ALLOCATED BY PUTNEW.
+	; IF SO, THE TEMPORARY IS FREED UP BY THE UPDATING OF [TEMPPT].
+	; IF A TEMP IS FREED UP, A FURTHER CHECK SEES IF THE STRING DATA THAT
+	; THAT STRING TEMP PNT'D TO IS THE LOWEST PART OF STRING SPACE IN USE.
+	; IF SO, [FRETOP] IS UPDATED TO REFLECT THE FACT THE FACT THAT THE SPACE
+	; IS NO LONGER IN USE.
+	; THE ADDR OF THE ACTUAL STRING IS RETURNED IN [Y,X] AND
+	; ITS LENGTH IN ACCA.

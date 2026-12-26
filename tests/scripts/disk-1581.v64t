@@ -1,0 +1,66 @@
+# The 1581: its status with no disk in, format a .d81, SAVE and LOAD on it,
+# keep it through a snapshot file, and have device 8 follow the disk put in.
+# Each command starts with \x93 (CLR/HOME) so the next READY. is a new one.
+# (C) 2026 VERA Labs by Brian Scott. GPL-3.0-or-later.
+name "1581 (.d81): format, save, load, swap drives"
+require rom dos1581
+
+drive 1581
+expect drive type 1581
+wait "READY."
+paste "\x9310 OPEN15,8,15,C$:INPUT#15,A,B$:PRINT A;B$:CLOSE15\r"
+paste "\x93RUN\r"
+wait "73 COPYRIGHT CBM DOS V10 1581" timeout 20s
+disk data/blank.d81
+paste "\x93C$=\"N0:VERA64,81\":GOTO10\r"
+run 2s
+expect drive motor on
+wait " 0 OK" timeout 200s
+wait drive idle timeout 30s
+expect drive written yes
+paste "\x9310 PRINT\"3.5 INCHES\"\r"
+paste "\x93SAVE\"HELLO\",8\r"
+run 1s
+wait "READY." timeout 60s
+wait drive idle timeout 30s
+paste "\x93LOAD\"$\",8\r"
+run 1s
+wait "READY." timeout 30s
+paste "\x93LIST\r"
+wait "BLOCKS FREE" timeout 5s
+expect text "\"VERA64          \" 81 3D"
+expect text "1    \"HELLO\"            PRG"
+expect text "3159 BLOCKS FREE."
+# the 1581 keeps a track in RAM: wait for the light before taking the disk
+wait drive idle timeout 30s
+save disk disk-1581.d81
+expect file disk-1581.d81 size 819200
+save snapshot disk-1581.v64s
+
+# a .d64 brings a 1541 back
+disk data/blank.d64
+expect drive type 1541
+# and the snapshot its 1581, disk and all
+load snapshot ${OUT}/disk-1581.v64s
+expect drive type 1581
+paste "\x93NEW\r"
+paste "\x93LOAD\"HELLO\",8\r"
+run 1s
+wait "READY." timeout 30s
+paste "\x93RUN\r"
+wait "3.5 INCHES" timeout 5s
+
+# an empty drive says so, and the saved file is a good disk
+eject
+paste "\x93LOAD\"HELLO\",8\r"
+run 1s
+wait "ERROR" timeout 60s
+disk ${OUT}/disk-1581.d81 autostart "HELLO"
+wait "3.5 INCHES" timeout 60s
+expect drive type 1581
+# a power cycle that keeps what's plugged in keeps the drive and its disk
+cmd {"cmd":"reset","keep_drive":true}
+expect drive type 1581
+wait "READY."
+paste "LOAD\"HELLO\",8\r"
+wait "LOADING" timeout 20s

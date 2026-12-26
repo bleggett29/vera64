@@ -1,0 +1,40 @@
+# External audio into the SID's EXT IN pin (audioin = the audio command's input):
+# a 440 Hz tone straight to the output ($D417=00, $D418=0f: the mix bit for EXT
+# IN passes it out, no filter routing), then through the low-pass filter
+# ($D417 bit 3 puts it in the filter sum, $D418=1f selects LP at volume 15).
+# (C) 2026 VERA Labs by Brian Scott. GPL-3.0-or-later.
+name "SID external audio input"
+require rom commodore
+
+wait "READY."
+poke $d417 00
+poke $d418 0x0f
+record
+audioin data/audioin/tone440.wav
+run 0.25s
+expect audio nonsilent
+expect audio golden/audioin.wav
+
+# through the filter: EXT IN in the filter sum, LP, volume 15, cutoff wide open
+poke $d417 0x08
+poke $d415 0xff
+poke $d416 0xff
+record
+run 0.25s
+expect audio nonsilent
+
+# the feed also shows at POT X ($D419) as an 8-bit sample, silence $80 (a VERA64
+# extra for testing samplers; real hardware doesn't wire EXT IN to the POT lines):
+# BASIC samples it for a while and notes whether it saw the tone's troughs and peaks
+audioin data/audioin/tone440.wav
+paste "5 M=255:N=0\r"
+paste "10 FORI=1TO300:A=PEEK(54297):M=M+(A<M)*(M-A):N=N+(A>N)*(N-A):NEXT\r"
+paste "20 POKE828,-(M<120):POKE829,-(N>136):PRINTM;N;CHR$(68)CHR$(79)CHR$(78)CHR$(69)\r"
+paste "RUN\r"
+wait "DONE" timeout 20s
+expect mem $033c == 1                                # troughs below $78
+expect mem $033d == 1                                # peaks above $88
+cmd {"cmd":"audio","input_off":true}
+paste "POKE830,PEEK(54297)\r"
+run 1s
+expect mem $033e == $ff                              # no feed: no device, $FF

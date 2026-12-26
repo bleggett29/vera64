@@ -1,0 +1,14 @@
+# Play a note on the SID from BASIC and check the sound against a golden WAV.
+# (C) 2026 VERA Labs by Brian Scott. GPL-3.0-or-later.
+name "SID note"
+require rom commodore
+
+wait "READY."
+record
+expect audio silent
+paste "S=54272:POKE S+24,15:POKE S+5,9:POKE S+6,240:POKE S+1,28:POKE S,214:POKE S+4,33\r"
+wait "READY." timeout 5s
+run 1s
+expect audio nonsilent
+expect mem $d418 == 15 
+expect audio golden/note.wav

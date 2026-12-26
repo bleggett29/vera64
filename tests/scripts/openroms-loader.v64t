@@ -1,0 +1,24 @@
+# What a disk loader's KERNAL fallback needs from the built-in ROMs: the status
+# byte survives CLALL, and a drive that was probed with M-R still answers the
+# next status read in full (the loader leaves the CR behind the bytes unread).
+# (C) 2026 VERA Labs by Brian Scott. GPL-3.0-or-later.
+name "built-in ROMs: a loader's KERNAL fallback"
+roms open
+require rom dos1541
+
+disk data/blank.d64
+wait "READY."
+run 2s
+paste "POKE144,64:SYS65511:PRINT\"ST\"PEEK(144)\r"
+wait "ST 64" timeout 5s
+paste "\x9310 OPEN15,8,15,\"N:LOADER,LD\":INPUT#15,E:PRINT\"N\"E\r"
+paste "20 PRINT#15,\"M-R\"CHR$(0)CHR$(5)CHR$(2):GET#15,A$,B$\r"
+paste "30 OPEN2,8,2,\"F,S,W\":PRINT#2,\"X\":CLOSE2\r"
+paste "40 INPUT#15,E,E$,T,S:PRINT\"<\"E;E$;T;S\">\"\r"
+paste "50 PRINT#15,\"M-R\"CHR$(0)CHR$(5)CHR$(1):GET#15,A$:S=ST\r"
+paste "55 GET#15,C$:PRINT\"CR\"ASC(C$)ST;S\r"
+paste "60 INPUT#15,E,E$:PRINT\"END\"E;E$\r"
+paste "\x93RUN\r"
+wait "< 0 OK 0  0 >" timeout 180s
+wait "END 0 OK" timeout 10s
+expect text "CR 13  64  0"

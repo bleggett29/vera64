@@ -1,0 +1,37 @@
+# The built-in ROMs with a 1541: files with PRINT# and INPUT#, the error
+# channel, SAVE, LOAD, VERIFY and the directory.
+# (C) 2026 VERA Labs by Brian Scott. GPL-3.0-or-later.
+name "built-in ROMs: disk files, LOAD, SAVE"
+roms open
+require rom dos1541
+
+disk data/blank.d64
+wait "READY."
+run 2s
+paste "OPEN15,8,15,\"N:OPEN ROMS,OR\":CLOSE15\r"
+run 2s
+expect drive motor on
+wait drive idle timeout 180s
+paste "\x9310 OPEN2,8,2,\"DATA,S,W\":FORI=1TO3:PRINT#2,I*1.5\",\"CHR$(64+I):NEXT:CLOSE2\r"
+paste "20 OPEN2,8,2,\"DATA,S,R\"\r"
+paste "30 INPUT#2,A,B$:S=ST:PRINTA;B$;S:IFS=0THEN30\r"
+paste "40 CLOSE2:OPEN15,8,15:INPUT#15,E,E$:PRINTE;E$:CLOSE15\r"
+paste "RUN\r"
+wait " 4.5 C 64" timeout 60s
+expect text " 1.5 A 0"
+wait " 0 OK" timeout 20s
+wait drive idle timeout 30s
+paste "\x93SAVE\"PROG\",8\r"
+run 1s
+wait drive idle timeout 60s
+paste "\x93VERIFY\"PROG\",8\r"
+wait "OK" timeout 30s
+wait drive idle timeout 30s
+paste "\x93LOAD\"$\",8\r"
+run 1s
+wait "READY." timeout 30s
+paste "\x93LIST\r"
+wait "BLOCKS FREE" timeout 5s
+expect text "\"OPEN ROMS       \" OR 2A"
+expect text "1    \"DATA\"             SEQ"
+expect text "1    \"PROG\"             PRG"

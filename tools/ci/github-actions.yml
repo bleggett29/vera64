@@ -1,0 +1,37 @@
+# Example GitHub Actions job for a C64 project tested with VERA64.
+# Copy to .github/workflows/c64-tests.yml in the game's repository.
+# (C) 2026 VERA Labs by Brian Scott. GPL-3.0-or-later.
+#
+# Expects in the repository: tests/*.v64t scripts (and their golden/ files),
+# a build step that makes the disk the scripts load, and the four ROM files
+# in a secret or a private artifact (they are not redistributable).
+name: c64-tests
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build VERA64
+        run: |
+          git clone --depth 1 https://example.invalid/vera64.git /tmp/vera64   # wherever VERA64 lives
+          cargo build --release --manifest-path /tmp/vera64/Cargo.toml -p vera64-dbg
+      # The ROMs of the C64 and the 1541 are built in, so most games need none of this: leave the step
+      # and --roms out. A fast loader mostly needs Commodore's 1541 DOS: put it in the folder and give
+      # --roms open:roms; --roms roms runs on all of Commodore's ROMs from it.
+      - name: ROMs
+        run: |
+          mkdir -p roms
+          echo "${{ secrets.C64_ROMS_TGZ_B64 }}" | base64 -d | tar xz -C roms
+      - name: Build the game
+        run: make disk            # → build/game.d64
+      - name: Run the C64 tests
+        env:
+          GAME_D64: build/game.d64
+        run: /tmp/vera64/target/release/vera64 test --roms roms --junit test-out/junit.xml --out test-out tests
+      - name: Keep failure pictures and sound
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: c64-test-out
+          path: test-out/

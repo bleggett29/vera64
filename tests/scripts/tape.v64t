@@ -1,0 +1,38 @@
+# The datasette: LOAD from a .tap in the KERNAL's own format (v1 and v0),
+# the sense line on $01 bit 4, the motor on $01 bit 5, and a .t64 copied into
+# memory. (SAVE to tape: tape-save.v64t.)
+# (Timing is checked against x64sc by tools/vice_cp.py --tape; see README.)
+name "Datasette (.tap, .t64)"
+wait "READY."
+expect mem $01 & $10 == $10                           # no key down: sense high
+tape data/tape/hello.tap
+paste "LOAD\r"
+wait "PRESS PLAY ON TAPE"
+tape play
+run 1
+expect mem $01 & $10 == $00                           # PLAY down: sense low
+wait "FOUND HELLO" timeout 30s
+wait "LOADING" timeout 30s
+paste "RUN\r"
+wait "TAPE LOAD OK" timeout 60s
+expect mem $033c == 42
+expect text "READY."
+
+# the same program from a version 0 TAP, autostarted
+poke $033c $00
+paste "\x93"
+run 0.5s
+tape data/tape/hello-v0.tap autostart
+wait "TAPE LOAD OK" timeout 90s
+expect mem $033c == 42
+
+tape stop
+
+# a .t64: its first file goes straight into memory
+tape eject
+poke $033c $00
+paste "\x93NEW\r"
+run 0.5s
+tape data/tape/hello.t64 autostart
+wait "TAPE LOAD OK" timeout 5s
+expect mem $033c == 42

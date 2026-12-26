@@ -1,0 +1,15 @@
+target/
+*.png
+test-out/
+!tests/**/*.png
+open-roms/build/
+open-roms/build.log
+!open-roms/**/*.png
+__pycache__/
+
+# Commodore ROMs (not redistributable) — use Open ROMs or supply your own
+/roms/
+/roms-vera/
+
+# Build outputs
+dist/

@@ -1,0 +1,27 @@
+# A second SID: its own registers and voice, and a stereo recording.
+# (C) 2026 VERA Labs by Brian Scott. GPL-3.0-or-later.
+name "Stereo SID"
+wait "READY."
+sid2 $d420
+# volume up on both; the right one plays
+paste "POKE54296,15:POKE54328,15\r"
+paste "POKE54305,33:POKE54310,240:POKE54308,33\r"
+run 1s
+expect mem $d421 == $21
+expect mem $d401 == 0
+record
+run 0.5s
+expect audio left silent
+expect audio right nonsilent
+save audio stereo.wav
+# at $DE00 instead, a 6581 beside the 8580: now the left one plays
+sid2 $de00 6581
+paste "POKE56856,15\r"
+paste "POKE54273,33:POKE54278,240:POKE54276,33\r"
+run 1s
+record
+run 0.5s
+expect audio left nonsilent
+expect audio right silent
+sid2 off
+expect mem $de18 != $0f

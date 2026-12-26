@@ -1,0 +1,40 @@
+# A 1351 mouse and paddles, as a C64 program reads them through the SID's pots.
+# (C) 2026 VERA Labs by Brian Scott. GPL-3.0-or-later.
+name "Mouse and paddles"
+prg data/pottest/pottest.prg run
+run 1s
+# $0400-3: POT X with no port, port 1, port 2, both; $0428: POT Y; $0450: $DC01
+expect mem $0400 ff ff ff ff
+
+mouse 1
+run 0.2s
+expect mem $0400 ff 40 ff 40        # a 1351 at rest reads 64
+mouse 1 move 10 6
+run 0.2s
+expect mem $0401 == $4a             # right: the count goes up
+expect mem $0429 == $ba             # down: it goes down (wraps at 128)
+expect mem $0400 == $ff             # not selected: open
+mouse 1 move 100 0                  # more than a driver can follow at once
+run 0.1s                            # goes in 62 a frame
+run 0.2s
+expect mem $0401 == $ae             # 10 + 100 counts above 64
+mouse 1 left
+run 0.2s
+expect mem $0451 & $10 == 0         # the left button is fire
+mouse 1 left up
+mouse 1 right
+run 0.2s
+expect mem $0451 & $11 == $10       # the right one is up
+mouse 1 off
+
+paddles 2 100 200
+run 0.2s
+expect mem $0400 ff ff 64 64
+expect mem $0428 ff ff c8 c8
+paddles 1 100 50
+run 0.2s
+expect mem $0400 ff 64 64 32        # both ports on: two resistors in parallel
+expect mem $0428 ff 32 c8 28
+paddles 1 left
+run 0.2s
+expect mem $0451 & $04 == 0         # paddle X's button is joystick left

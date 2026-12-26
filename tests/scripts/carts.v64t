@@ -1,0 +1,104 @@
+# Cartridges: the six test images in data/carts (built by data/carts/build.sh from
+# the .s sources there) — 8K, 16K, Ultimax, Ocean, Magic Desk and EasyFlash —
+# each boots and reports what it saw; EasyFlash programs a byte into its flash,
+# which is saved back into a .crt and found again after re-inserting it.
+# All six also boot instruction for instruction like VICE 3.7.1 (tools/check.sh).
+# (C) 2026 VERA Labs by Brian Scott. GPL-3.0-or-later.
+name "cartridges"
+
+cart data/carts/normal8k.crt
+wait "DONE"
+expect text "8K CART OK"
+expect text "BASIC $A000=94"
+cmd {"cmd":"cart"}
+
+cart data/carts/normal16k.crt
+wait "DONE"
+expect text "ROMH SAYS HELLO FROM $A000"
+# the PLA in 16K mode: with $01 = LORAM only (config 25) $D000 is RAM, not the character ROM
+cmd {"cmd":"mem_write","addr":"$d000","hex":"5a"}
+poke $01 $31
+expect mem $d000 5a
+poke $01 $33
+expect mem $d000 3c                                  # LORAM+HIRAM (config 27): the character ROM
+poke $01 $37
+
+cart data/carts/ultimax.crt
+run 1s
+expect mem $04a4 12 01 0d 20 0f 0b                   # "RAM OK"
+expect screen golden/ultimax.png
+
+cart data/carts/ocean.crt
+wait "DONE"
+expect text "00/00 01/01 02/02 03/03"
+expect text "0E/0E 0F/0F"
+
+cart data/carts/magicdesk.crt
+wait "DONE"
+expect text "00 01 02 03 04 05 06 07"
+expect text "OFF: $9FF0=55"
+
+cart data/carts/easyflash.crt
+wait "DONE"
+expect text "IO2 RAM A5"
+expect text "BANK 1 42"
+expect text "FLASH 3C"
+save cart easyflash-written.crt
+cart ${OUT}/easyflash-written.crt
+wait "DONE"
+expect text "FLASH 3C"                  # the byte was already there (programming only clears bits)
+
+save snapshot easyflash.v64s           # a snapshot keeps the cartridge, its banks and its flash
+cart off
+load snapshot ${OUT}/easyflash.v64s
+expect text "FLASH 3C"
+expect mem $df10 a5                    # its RAM came back too
+
+# a save slot the way a game writes one: erase a 64 KB sector polling the
+# toggle bit (a second per sector, as on the chip and in VICE), program with
+# data polling, erase two sectors at once, chip ID, a programming error
+cart data/carts/efsave.crt
+run 20
+expect cart flash erasing          # 20 frames in, the first erase is still running
+wait "DONE" timeout 10s
+expect text "ERASE 00B9BE FF"      # 47,550 polls of about 21 cycles: 1,000,000 cycles
+expect text "PROG 5A5B58595E5F5C5D"
+expect text "ERASE2 01737A FFFF"   # two sectors: twice as long
+expect text "ID 01A4"              # AMD, 29F040
+expect text "ERROR 2000"           # DQ5 set; after the reset the byte still reads $00
+
+cart off
+wait "READY."
+expect text "READY."
+
+# freezers: boot with the cartridge off, press the button, the handler in its ROM runs
+cart data/carts/freezer-ar.crt
+wait "FREEZER TEST"
+run 10
+expect mem $02a7 == 0
+freeze
+run 5
+expect mem $0400 06 5a                               # "F", and its RAM at $8000 read back
+expect mem $02a7 == 1
+run 10
+freeze delay 5000
+run 5
+expect mem $02a7 == 2                                # again, and the program goes on
+cmd {"cmd":"cart"}
+
+cart data/carts/freezer-rr.crt
+wait "FREEZER TEST"
+freeze
+run 5
+expect mem $0400 == 6                                # Retro Replay: no RAM at $8000 while frozen
+expect mem $02a7 == 1
+
+# The Final Cartridge III: banks through $DFFF, IO2 mirroring ROML's last page, the freezer
+cart data/carts/fc3.crt
+wait "FC3 TEST"
+run 10
+expect mem $02b0 00 02 02 00                         # bank 0 via IO2; bank 2 at ROML and IO2; bank 0 again
+freeze
+run 5
+expect mem $0400 == 6
+expect mem $02a7 == 1

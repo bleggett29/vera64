@@ -1,0 +1,34 @@
+# Relative files on the 1541: create, position, write, grow past the first
+# side sector, read back, and the errors. Passes on Commodore's DOS and on
+# the built-in one.
+# (C) 2026 VERA Labs by Brian Scott. GPL-3.0-or-later.
+name "1541 relative files"
+require rom dos1541
+
+disk data/blank.d64
+wait "READY."
+run 2s
+paste "OPEN15,8,15,\"N:REL TEST,RT\":CLOSE15\r"
+run 2s
+wait drive idle timeout 180s
+paste "\x9310 OPEN15,8,15:OPEN2,8,2,\"R,L,\"+CHR$(100):GOTO40\r"
+paste "20 PRINT#15,\"P\"CHR$(98)CHR$(R)CHR$(H)CHR$(P):RETURN\r"
+paste "30 INPUT#15,E,E$:PRINTE;E$:RETURN\r"
+paste "40 P=1:R=7:GOSUB20:GOSUB30:PRINT#2,\"SEVEN\":GOSUB30\r"
+paste "50 H=1:R=94:GOSUB20:PRINT#2,\"FAR\":H=0:R=7:GOSUB20:INPUT#2,A$:PRINTA$;ST\r"
+paste "60 P=3:GOSUB20:INPUT#2,A$:PRINTA$:P=101:GOSUB20:GOSUB30\r"
+paste "70 P=1:H=1:R=94:GOSUB20:INPUT#2,A$:PRINTA$\"-END\":CLOSE2:CLOSE15\r"
+paste "\x93RUN\r"
+wait "FAR-END" timeout 180s
+expect text " 50 RECORD NOT PRESENT"
+expect text "SEVEN 64"
+expect text "VEN"
+expect text " 51 OVERFLOW IN RECORD"
+wait drive idle timeout 30s
+paste "\x93LOAD\"$\",8\r"
+run 1s
+wait "READY." timeout 30s
+paste "\x93LIST\r"
+wait "BLOCKS FREE" timeout 5s
+expect text "REL"
+expect text "140"

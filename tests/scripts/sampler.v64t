@@ -1,0 +1,44 @@
+# The user-port samplers (VICE's userport_8bss and userport_4bit_sampler),
+# hearing the same audio feed as the SID's EXT IN: a 440 Hz tone, sampled
+# from BASIC through $DD01.
+# (C) 2026 VERA Labs by Brian Scott. GPL-3.0-or-later.
+name "User-port samplers"
+wait "READY."
+
+# nothing plugged in: port B reads $FF
+paste "POKE828,PEEK(56577)\r"
+run 1s
+expect mem $033c == $ff
+
+# the 8-bit sampler with no feed: silence ($80)
+userport sampler8
+paste "POKE828,PEEK(56577)\r"
+run 1s
+expect mem $033c == $80
+
+# with the tone playing: it swings both ways around $80
+audioin data/audioin/tone440.wav
+paste "5 M=255:N=0\r"
+paste "10 FORI=1TO300:A=PEEK(56577):M=M+(A<M)*(M-A):N=N+(A>N)*(N-A):NEXT\r"
+paste "20 POKE828,-(M<100):POKE829,-(N>156):PRINTM;N;CHR$(68)CHR$(79)CHR$(78)CHR$(69)\r"
+paste "RUN\r"
+wait "DONE" timeout 20s
+expect mem $033c == 1
+expect mem $033d == 1
+
+# the 4-bit sampler: PA2 driven low, so PB4-7 carry the top bits, PB0-3 read 0
+userport sampler4
+paste "\x93NEW\r"
+run 0.5s
+paste "5 POKE56578,PEEK(56578)OR4:POKE56576,PEEK(56576)AND251:L=0:N=0\r"
+paste "10 FORI=1TO300:A=PEEK(56577):L=LOR(AAND15):N=N+(A>N)*(N-A):NEXT\r"
+paste "20 POKE828,L:POKE829,-(N>=160):PRINTL;N;CHR$(68)CHR$(79)CHR$(78)CHR$(69)\r"
+paste "RUN\r"
+wait "DONE" timeout 20s
+expect mem $033c == 0
+expect mem $033d == 1
+# PA2 high: the sampler lets go of the port
+paste "POKE56576,PEEK(56576)OR4:POKE830,PEEK(56577)\r"
+run 1s
+expect mem $033e == $ff
+

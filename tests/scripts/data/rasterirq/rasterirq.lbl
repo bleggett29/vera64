@@ -1,0 +1,17 @@
+al 000865 .__BSS_LOAD__
+al 000865 .__BSS_RUN__
+al 000002 .__BSS_SIZE__
+al 000001 .__EXEHDR__
+al 000001 .__LOADADDR__
+al 000000 .__ZP_FILEOFFS__
+al 000002 .__ZP_LAST__
+al 0000FE .__ZP_SIZE__
+al 000002 .__ZP_START__
+al 00085C .@same
+al 000859 .@line
+al 000857 .wait_lines
+al 000865 .counter
+al 000839 .count
+al 000833 .main
+al 000842 .irq
+al 00080D .start

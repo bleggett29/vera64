@@ -1,0 +1,32 @@
+# SAVE onto a blank tape, rewind it, LOAD it back. The built-in ROMs have no
+# SAVE to tape, so this one needs Commodore's.
+# (C) 2026 VERA Labs by Brian Scott. GPL-3.0-or-later.
+name "Datasette: SAVE and LOAD back"
+require rom commodore
+wait "READY."
+tape data/tape/hello.tap autostart
+wait "TAPE LOAD OK" timeout 90s
+
+# SAVE onto a blank tape, rewind it, LOAD it back
+tape stop
+tape new blank
+paste "\x93SAVE\"TWICE\"\r"
+wait "PRESS RECORD & PLAY ON TAPE"
+tape record
+wait "SAVING TWICE" timeout 10s
+wait "READY." timeout 90s
+tape stop
+run 0.5s
+tape save twice.tap
+tape rewind
+run 15s
+tape play
+poke $033c $00
+paste "\x93NEW\r"
+run 0.5s
+paste "LOAD\r"
+wait "FOUND TWICE" timeout 30s
+wait "LOADING" timeout 30s
+paste "RUN\r"
+wait "TAPE LOAD OK" timeout 60s
+expect mem $033c == 42

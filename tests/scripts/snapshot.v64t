@@ -1,0 +1,29 @@
+# Snapshots as files, and a runnable PRG from a snapshot: save both while the
+# raster interrupt program runs, start over, LOAD and RUN the PRG on the fresh
+# machine and check it carries on (interrupt and main loop running, the
+# counter kept); then load the snapshot file and check it is the same machine.
+# (C) 2026 VERA Labs by Brian Scott. GPL-3.0-or-later.
+name "snapshot files and runnable PRGs"
+
+symbols data/rasterirq/rasterirq.lbl
+prg data/rasterirq/rasterirq.prg run
+run 2s
+poke $c000 $56 $45 $52 $41         # a marker ("VERA") the PRG must carry over
+save snapshot resume.v64s
+save prg resume.prg
+reset
+wait "READY."
+expect mem $c000 & $ff != $56
+prg ${OUT}/resume.prg run
+run 8s                              # unpacking takes a few seconds
+expect mem $c000 56 45 52 41
+expect border 14
+profile on
+run 1s
+expect time irq > 7 lines           # the raster interrupt is back
+expect time count > 50%             # and so is the main loop
+profile off
+reset
+load snapshot ${OUT}/resume.v64s
+expect mem $c000 56 45 52 41
+expect reg pc in $0833 $0868

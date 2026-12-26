@@ -1,0 +1,15 @@
+# Type a BASIC program with real key presses, run it, check its output and memory.
+# (C) 2026 VERA Labs by Brian Scott. GPL-3.0-or-later.
+name "BASIC program"
+
+wait "READY."
+type "10 FOR I=1 TO 5:PRINT I*I;:NEXT\r"
+type "20 POKE 53280,2:POKE 49152,42\r"
+type "RUN\r"
+wait "25" timeout 10s
+expect text " 1  4  9  16  25"
+expect border 2
+expect mem $c000 == 42
+expect mem $0801 18 08 0a 00 81  # the tokenised line 10: link $0818, line number 10, FOR
+run 1s
+expect text "READY."

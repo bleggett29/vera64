@@ -1,0 +1,47 @@
+;; #LAYOUT# STD *       #TAKE
+;; #LAYOUT# *   *       #IGNORE
+
+; This file is under the MIT license, it contains code released by Microsoft Corporation.
+; See LICENSE for more information.
+
+LNKPRG:
+	lda TXTTAB                 	; SET [INDEX] TO [TXTTAB].
+	ldy TXTTAB+1
+	sta INDEX
+	sty INDEX+1
+	clc
+	; CHEAD GOES THROUGH PROGRAM STORAGE AND FIXES
+	; UP ALL THE LINKS. THE END OF EACH LINE IS FOUND
+	; BY SEARCHING FOR THE ZERO AT THE END.
+	; THE DOUBLE ZERO LINK IS USED TO DETECT THE END OF THE PROGRAM.
+CHEAD:
+	ldy #1
+	lda (INDEX),y              	; ARRIVED AT DOUBLE ZEROES?
+	beq LNKRTS
+	ldy #4
+CZLOOP:
+	iny                        	; THERE IS AT LEAST ONE BYTE.
+	lda (INDEX),y
+	bne CZLOOP                 	; NO, CONTINUE SEARCHING.
+	iny                        	; GO ONE BEYOND.
+	tya
+	adc INDEX
+	tax
+	ldy #0
+	sta (INDEX),y
+	lda INDEX+1
+	adc #0
+	iny
+	sta (INDEX),y
+	stx INDEX
+	sta INDEX+1
+	bcc CHEAD                  	; ALWAYS BRANCHES.
+LNKRTS:
+	rts
+	; THIS IS THE LINE INPUT ROUTINE.
+	; IT READS CHARACTERS INTO BUF USING BACKARROW (UNDERSCORE, OR
+	; SHIFT O) AS THE DELETE CHARACTER AND @ AS THE
+	; LINE DELETE CHARACTER. IF MORE THAN BUFLEN CHARACTERS
+	; ARE TYPED, NO ECHOING IS DONE UNTIL A BACKARROW OR @ OR CR
+	; IS TYPED. CONTROL-G WILL BE TYPED FOR EACH EXTRA CHARACTER.
+	; THE ROUTINE IS ENTERED AT INLIN.

@@ -1,0 +1,66 @@
+# The REU: stash, fetch, verify and swap through the REC registers at $DF00,
+# autoload, a fixed C64 address, the $FF00 trigger, and the size in the status.
+name "REU (1750, 512 KB)"
+reu 512
+wait "READY."
+expect mem $df00 & $10 == $10                        # 256K chips (1764/1750)
+
+# stash 8 bytes from $C000 to REU $012340
+poke $c000 $11 $22 $33 $44 $55 $66 $77 $88
+poke $df02 $00 $c0 $40 $23 $01 $08 $00               # C64 $C000, REU $012340, length 8
+poke $df0a $00
+poke $df01 $90                                       # execute, $FF00 trigger off, C64 -> REU
+run 1
+expect mem $df00 & $40 == $40                        # end of block (a peek doesn't clear it)
+expect mem $df02 08 c0 48 23 f9 01 00                # addresses moved on, length 1 (no autoload)
+
+# fetch them back to $C100
+poke $df02 $00 $c1 $40 $23 $01 $08 $00
+poke $df01 $91
+run 1
+expect mem $c100 11 22 33 44 55 66 77 88
+
+# verify: equal, then one byte changed
+poke $df02 $00 $c1 $40 $23 $01 $08 $00
+poke $df01 $93
+run 1
+expect mem $df00 & $60 == $40                        # end of block, no verify error
+poke $c103 $99
+poke $df02 $00 $c1 $40 $23 $01 $08 $00
+poke $df01 $93
+run 1
+expect mem $df00 & $20 == $20                        # verify error
+
+# swap with autoload: the registers come back afterwards
+poke $c200 $a1 $a2 $a3 $a4 $a5 $a6 $a7 $a8
+poke $df02 $00 $c2 $40 $23 $01 $08 $00
+poke $df01 $b2                                       # execute, autoload, swap
+run 1
+expect mem $c200 11 22 33 44 55 66 77 88
+expect mem $df02 00 c2 40 23 f9 08 00                # autoloaded (the bank's unused bits read 1)
+poke $df02 $00 $c3 $40 $23 $01 $08 $00
+poke $df01 $91
+run 1
+expect mem $c300 a1 a2 a3 a4 a5 a6 a7 a8             # the REU got $C200's old bytes
+
+# a fixed C64 address: $C000 stashed eight times, fetched back to $C400
+poke $df0a $80
+poke $df02 $00 $c0 $00 $00 $02 $08 $00
+poke $df01 $90
+run 1
+poke $df0a $00
+poke $df02 $00 $c4 $00 $00 $02 $08 $00
+poke $df01 $91
+run 1
+expect mem $c400 11 11 11 11 11 11 11 11
+
+# the $FF00 trigger: the command only arms it; a write to $FF00 starts it
+poke $c500 $00 $00 $00 $00
+poke $df02 $00 $c5 $40 $23 $01 $04 $00
+poke $df01 $81                                       # execute with the $FF00 trigger on
+run 1
+expect mem $c500 00 00 00 00                         # not yet
+type "POKE65280,0\r"                                 # a CPU store to $FF00 (a poke here wouldn't be the CPU's)
+run 1s
+expect mem $c500 a1 a2 a3 a4                         # (the swap left $C200's old bytes there)
+reu off

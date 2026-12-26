@@ -1,0 +1,56 @@
+# C structs in a cc65 program: members through . and ->, nested structs,
+# arrays of structs, bit-fields, enums, unions, function pointers, typedefs
+# and #define sizes from a header, local statics and file statics. The
+# program stores sizeof/offsetof as cc65 computed them: VERA64's layout
+# must agree.
+# data/cstructs/: cl65 -t c64 -g -Oi -Wl --dbgfile,cstructs.dbg -o cstructs.prg cstructs.c
+# (C) 2026 VERA Labs by Brian Scott. GPL-3.0-or-later.
+name "C structs (cc65)"
+
+debuginfo data/cstructs/cstructs.dbg
+prg data/cstructs/cstructs.prg
+break cstructs.c:32                # heal(): return h->st.hp;
+break cstructs.c:73                # main(): return 0;
+type "RUN\r"
+
+continue                           # heal(&party[1], 25)
+expect function heal
+expect var h type hero_t *
+expect var h->st.hp == 225         # 200 + 25, through the pointer parameter
+expect var h->name "ZED"
+expect var h->job "SCOUT (3)"      # an enum with its constant
+expect var h->f.poisoned == 0      # a bit-field (cleared by heal)
+expect var h->f.level == 4
+expect var h->f.xp == 301          # a 9-bit field
+expect var h->next->name "KIT"
+expect var h->st "{str = 11, agi = 21, hp = 225}"
+expect var heals == 1              # local statics: no csym from cc65, found by their labels
+expect var total == 125
+expect var total type int
+
+continue                           # back in main
+expect function main
+expect var local "{str = 7, agi = 8, hp = -5}"
+expect var local.hp == -5
+expect var p->f.alive == 1
+expect var p->next->f.xp == 302
+expect var (*p).st.agi == 21
+expect var party size 54           # hero_t[PARTY], PARTY a #define (1 + 2)
+expect var party[0] size 18
+expect var party[0].name "ANNA"
+expect var party[2].job "MEDIC (4)"
+expect var party[2].next "NULL"
+expect var party[0].next->next->st.hp == 300
+expect var menu.title "$0CB7 \"CAMP\""
+expect var menu.pos.word == $1234
+expect var menu.pos.b "{52, 18}"   # a union inside a struct
+expect var where.word == $AA55     # a file static union
+expect var last_action == 9        # called through menu.action
+# cc65's own sizeof/offsetof: hero_t, struct stats, struct flags, struct menu,
+# split_t, offsetof next, offsetof f, enum job
+expect var sizes "{18, 4, 2, 6, 2, 16, 14, 2}"
+expect var party[0].st size 4
+expect var party[0].f size 2
+expect var menu size 6
+expect var where size 2
+expect var p->job size 2

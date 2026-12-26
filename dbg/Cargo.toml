@@ -1,0 +1,21 @@
+[package]
+name = "vera64-dbg"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+authors = ["VERA Labs by Brian Scott"]
+description = "vera64 CLI and debug server"
+
+[dependencies]
+vera64-core = { path = "../core" }
+vera64-pack = { path = "../pack" }
+serde_json = "1"
+png = "0.17"
+
+[lib]
+name = "vera64_dbg"
+path = "src/lib.rs"
+
+[[bin]]
+name = "vera64"
+path = "src/main.rs"

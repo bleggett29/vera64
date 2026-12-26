@@ -1,0 +1,18 @@
+# The PAL-N C64 (Drean, Argentina): 65 cycles x 312 lines.
+# (C) 2026 VERA Labs by Brian Scott. GPL-3.0-or-later.
+name "PAL-N (Drean C64)"
+require rom commodore
+model drean                        # 6572 VIC-II, 6526, 6581
+wait "READY."
+expect line 1 "    **** COMMODORE 64 BASIC V2 ****"
+expect mem $02a6 == 1              # 312 lines: the KERNAL takes it for PAL
+run 2                              # (let the last lines be drawn)
+expect screen golden/ready.png region 0 0 384 83   # above the cursor
+type "10 PRINT 6*7\rRUN\r"
+wait "42"
+# a snapshot loads into a PAL session as a Drean
+save snapshot drean.v64s
+model c64c
+wait "READY."
+load snapshot ${OUT}/drean.v64s
+expect text "42"

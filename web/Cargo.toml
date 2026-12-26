@@ -1,0 +1,14 @@
+# (C) 2026 VERA Labs by Brian Scott. Derived from VICE, (C) the VICE Team. GPL-3.0-or-later.
+[package]
+name = "vera64-web"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+authors = ["VERA Labs by Brian Scott"]
+description = "VERA64 in the browser (WebAssembly, no bindgen)"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+vera64-core = { path = "../core" }

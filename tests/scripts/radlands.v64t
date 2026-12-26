@@ -1,0 +1,23 @@
+# Boot Radlands from its disk (Krill's loader on the true 1541), check the
+# title menu, then start a new game and back out of it with a snapshot.
+# Set RADLANDS to the .d64 to run it:  RADLANDS=path/radlands.d64 vera64 test tests/scripts
+# (C) 2026 VERA Labs by Brian Scott. GPL-3.0-or-later.
+name "Radlands: title and new game"
+require RADLANDS
+require rom commodore-dos         # Krill's loader uses the inside of Commodore's DOS
+
+disk ${RADLANDS} autostart
+textmap ascii                     # Radlands' font: screen code = ASCII - 32
+wait "LOAD GAME" timeout 90s
+expect text "TALES OF THE DUSTBELT"
+expect text "HOW TO PLAY"
+run 2s
+expect screen golden/radlands-title.png region 32 40 320 100   # the logo and menu, not the animated desert
+shot radlands-title.png
+snapshot title
+key 1
+press SPACE until "SQUAD" timeout 60s   # through the intro pages
+shot radlands-squad.png
+restore title
+run 1s
+expect text "LOAD GAME"
