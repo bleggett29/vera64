@@ -58,7 +58,7 @@ called `roms`; see "The built-in ROMs" in the [reference](docs/REFERENCE.md).
 
 - [Reference](docs/REFERENCE.md): every command, option and file format, what was checked
   against VICE, and what each feature needs on real hardware
-- [Guide](docs/vera64-guide.html): driving VERA64 from an agent or by hand (PDF under Releases)
+- [Guide (PDF)](https://github.com/bleggett29/vera64/releases/latest/download/vera64-guide.pdf): driving VERA64 from an agent or by hand ([HTML source](docs/vera64-guide.html))
 
 ## Credits and license
 
