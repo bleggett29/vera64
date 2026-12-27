@@ -70,6 +70,8 @@ copy('COPYING', 'COPYING')
 copy('AGENTS.md', 'AGENTS.md')
 copy('docs/REFERENCE.md', 'docs/REFERENCE.md')
 copy('docs/vera64-guide.html', 'docs/vera64-guide.html')
+for f in ('vera64-logo.png', 'vera64-logo.svg', 'vera64-logo-transparent.png', 'vera64-logo-transparent.svg'):
+    copy('assets/' + f, 'assets/' + f)
 for f in ('hello.prg', 'hello.tap'):
     copy('tests/scripts/data/tape/' + f, 'examples/' + f)
 for f in ('LICENSE', 'COPYING', 'COPYING.LESSER', 'CREDITS.md'):

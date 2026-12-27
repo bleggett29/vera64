@@ -2032,6 +2032,7 @@ fn main() -> eframe::Result {
     let native = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("VERA64")
+            .with_icon(eframe::icon_data::from_png_bytes(include_bytes!("../../assets/vera64-logo-256.png")).expect("icon"))
             .with_inner_size([SCREEN_W as f32 * 2.0, SCREEN_H as f32 * 2.0 + 50.0])
             .with_drag_and_drop(true),
         ..Default::default()

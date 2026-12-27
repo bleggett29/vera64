@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/vera64-logo.png" width="112" alt="VERA64 logo"></p>
+
 # VERA64
 
 A cycle-exact Commodore 64 for developers and their AI agents, written in Rust and

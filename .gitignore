@@ -1,6 +1,8 @@
 target/
 *.png
 !docs/*.png
+!assets/*.png
+!web/www/vera64-logo.png
 test-out/
 !tests/**/*.png
 open-roms/build/
