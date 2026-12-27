@@ -49,7 +49,9 @@ The C64's and the 1541's ROMs are built in. The 1581's ROM (for .d81 disks) and 
 ''' + ('''
 The programs are not signed, so Windows SmartScreen may warn the first time.
 ''' if win else '''
-The programs are not signed, so macOS may warn the first time; right-click them and choose Open.
+The programs are not notarized, so macOS blocks them after a download. To allow them,
+run this in Terminal, in this folder:
+  xattr -dr com.apple.quarantine .
 ''' if mac else '''
 Needs glibc 2.35 or later (Ubuntu 22.04, Debian 12, Raspberry Pi OS 12). The window also needs
 ALSA (libasound2) and OpenGL; the command-line program needs neither.
