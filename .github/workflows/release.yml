@@ -19,7 +19,7 @@ jobs:
           - { os: ubuntu-22.04-arm, plat: linux-aarch64 }
           - { os: windows-latest,   plat: win64 }
           - { os: windows-11-arm,   plat: win-arm64 }
-          - { os: macos-15,         plat: macos-arm64 }
+          - { os: macos-latest,     plat: macos-arm64 }
           - { os: macos-15-intel,   plat: macos-x86_64 }
     runs-on: ${{ matrix.os }}
     defaults:
