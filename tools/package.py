@@ -8,6 +8,7 @@ from pathlib import Path
 version, plat = sys.argv[1], sys.argv[2]
 bindir = Path(sys.argv[3] if len(sys.argv) > 3 else 'target/release')
 win = plat.startswith('win')
+mac = plat.startswith('macos')
 exe = '.exe' if win else ''
 eol = '\r\n' if win else '\n'
 name = f'vera64-{version}-{plat}'
@@ -48,6 +49,8 @@ The C64's and the 1541's ROMs are built in. The 1581's ROM (for .d81 disks) and 
 ''' + ('''
 The programs are not signed, so Windows SmartScreen may warn the first time.
 ''' if win else '''
+The programs are not signed, so macOS may warn the first time; right-click them and choose Open.
+''' if mac else '''
 Needs glibc 2.35 or later (Ubuntu 22.04, Debian 12, Raspberry Pi OS 12). The window also needs
 ALSA (libasound2) and OpenGL; the command-line program needs neither.
 ''') + f'''

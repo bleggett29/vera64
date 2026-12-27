@@ -26,9 +26,10 @@ mouse and paddles.
 ## Download
 
 Ready-made programs are under [Releases](https://github.com/bleggett29/vera64/releases/latest):
-Linux x86-64, Linux ARM64 (Raspberry Pi 4 and 5 with a 64-bit system, DGX Spark and the like) and 64-bit Windows.
-Unpack and run; there is nothing to install. The Windows programs are not signed, so SmartScreen may
-warn the first time.
+Linux x86-64, Linux ARM64 (Raspberry Pi 4 and 5 with a 64-bit system, DGX Spark and the like), 64-bit
+Windows, Windows 11 ARM, and macOS on Apple Silicon and Intel.
+Unpack and run; there is nothing to install. The Windows and macOS programs are not signed, so
+SmartScreen or Gatekeeper may warn the first time.
 
 ## Build and run
 

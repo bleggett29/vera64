@@ -18,6 +18,9 @@ jobs:
           - { os: ubuntu-22.04,     plat: linux-x86_64 }
           - { os: ubuntu-22.04-arm, plat: linux-aarch64 }
           - { os: windows-latest,   plat: win64 }
+          - { os: windows-11-arm,   plat: win-arm64 }
+          - { os: macos-15,         plat: macos-arm64 }
+          - { os: macos-15-intel,   plat: macos-x86_64 }
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -27,6 +30,7 @@ jobs:
       CARGO_PROFILE_RELEASE_STRIP: symbols
       # the C runtime in the programs, so Windows needs no Visual C++ package
       CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
+      CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
     steps:
       - uses: actions/checkout@v4
       - name: Linux libraries
