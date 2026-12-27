@@ -246,7 +246,7 @@ impl App {
         match ext.as_str() {
             "d64" | "g64" | "d81" => {
                 if autostart {
-                    let _ = self.cmd(json!({"cmd":"reset"}));
+                    let _ = self.cmd(json!({"cmd":"reset","keep_cart":false}));
                     self.after_reset();
                 }
                 match self.cmd(json!({"cmd":"drive","attach":path})) {

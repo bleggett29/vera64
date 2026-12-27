@@ -1,0 +1,16 @@
+# A power cycle, also with a change of model, leaves a cartridge in its slot, as on a real C64;
+# keep_cart:false takes it out.
+# (C) 2026 VERA Labs by Brian Scott. GPL-3.0-or-later.
+name "a cartridge stays in through a power cycle"
+
+cart data/carts/normal8k.crt
+wait "DONE"
+reset
+wait "DONE"
+expect text "8K CART OK"
+model c64
+wait "DONE"
+expect text "8K CART OK"
+cmd {"cmd":"reset","keep_cart":false}
+wait "READY."
+expect no-text "8K CART OK"

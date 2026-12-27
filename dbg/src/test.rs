@@ -444,12 +444,12 @@ impl<'a> Run<'a> {
                 need(2)?;
                 if w[1].eq_ignore_ascii_case("off") {
                     self.cmd(json!({"cmd":"cart","detach":true}))?;
-                    self.cmd(json!({"cmd":"reset","hard":true}))?;
+                    self.cmd(json!({"cmd":"reset","hard":true,"keep_cart":false}))?;
                     self.drive_on()?;
                 } else {
                     // a power cycle first, so nothing on screen is left from before
                     let p = self.path(w[1])?;
-                    self.cmd(json!({"cmd":"reset","hard":true}))?;
+                    self.cmd(json!({"cmd":"reset","hard":true,"keep_cart":false}))?;
                     self.drive_on()?;
                     self.cmd(json!({"cmd":"cart","attach":p}))?;
                 }

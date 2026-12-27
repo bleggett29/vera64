@@ -43,7 +43,7 @@ fn tools() -> Vec<Tool> {
         t("run", "Run until a limit: cycles, frames, steps (instructions) or until a PC; also stops at breakpoints and stopping watchpoints. Returns why it stopped. Defaults to 60 s of C64 time.",
           json!({"cycles": {"type": "integer"}, "frames": {"type": "integer"}, "steps": {"type": "integer"}, "until": addr()}), &[], false),
         t("reset", "Power-cycle (hard, default) or reset. A power cycle keeps the model. model: c64c (PAL 8565 VIC, 6526A CIA, 8580 SID; default), c64 (PAL 6569, 6526, 6581), ntsc (C64 NTSC: 6567R8, 65 cycles x 263 lines, 6526, 6581), newntsc (C64C NTSC: 8562, 6526A, 8580) oldntsc (6567R56A, 64 cycles x 262 lines) or drean (PAL-N: 6572, 65 cycles x 312 lines, 1023440 Hz, 50.47 frames/s, 6526, 6581). NTSC runs at 1022730 Hz, 59.83 frames/s, with a 384x247 screen and 60 Hz TOD clocks. cia: 6526 or 6526a.",
-          json!({"keep_drive": {"type": "boolean", "description": "a power cycle keeps the drive and its disk plugged in"}, "hard": {"type": "boolean", "default": true}, "model": {"type": "string", "enum": ["c64c", "c64", "ntsc", "newntsc", "oldntsc", "drean"]}, "cia": {"type": "string", "enum": ["6526", "6526a"]}}), &[], false),
+          json!({"keep_drive": {"type": "boolean", "description": "a power cycle keeps the drive and its disk plugged in"}, "keep_cart": {"type": "boolean", "default": true, "description": "a power cycle keeps the cartridge plugged in; false takes it out"}, "hard": {"type": "boolean", "default": true}, "model": {"type": "string", "enum": ["c64c", "c64", "ntsc", "newntsc", "oldntsc", "drean"]}, "cia": {"type": "string", "enum": ["6526", "6526a"]}}), &[], false),
         // --- breakpoints / watches
         t("break_add", "Breakpoint before the instruction at pc. cond: e.g. \"a==$40 && mem[$d012]>=$80 || x<3\" (terms a x y sp p pc raster cycle clk mem[addr]; ops == != < <= > >= &). log:true records a hit and continues; capture adds memory ranges to the log entry.",
           json!({"pc": addr(), "cond": {"type": "string"}, "log": {"type": "boolean"}, "capture": {"type": "array", "items": {"type": "array", "items": addr(), "minItems": 2, "maxItems": 2}}}), &["pc"], false),
@@ -203,7 +203,7 @@ pub(crate) fn call_tool(s: &mut Session, name: &str, args: &Map<String, Value>) 
         "load_disk" => {
             let path = args.get("path").and_then(|v| v.as_str()).ok_or("path")?;
             if get_b("reset", true) {
-                handle(s, &json!({"cmd": "reset"}))?;
+                handle(s, &json!({"cmd": "reset", "keep_cart": false}))?;
             }
             handle(s, &json!({"cmd": "drive", "attach": path}))?;
             let max = get_u("max_frames", 6000);

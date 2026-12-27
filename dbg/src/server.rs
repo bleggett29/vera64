@@ -1125,7 +1125,14 @@ pub fn handle(s: &mut Session, req: &Value) -> Result<Value, String> {
                 let inp = s.m.sys.sid.take_input();
                 // a REU stays plugged in (its RAM comes up in the power-on pattern, as in VICE)
                 let reu = s.m.sys.reu.as_ref().map(|r| r.size_kb);
+                // and a cartridge stays in its slot, with what was written to its flash;
+                // "keep_cart":false takes it out (an autostart needs BASIC, not the cartridge)
+                let cart = if req["keep_cart"].as_bool().unwrap_or(true) { s.m.sys.cart.take() } else { None };
                 s.m = s.new_machine()?;
+                if cart.is_some() {
+                    s.m.sys.cart = cart;
+                    s.m.hard_reset();
+                }
                 if let Some(kb) = reu {
                     s.m.sys.reu = Some(Box::new(vera64_core::reu::Reu::new(kb)?));
                     s.m.hard_reset();
